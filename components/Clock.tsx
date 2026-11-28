@@ -83,78 +83,82 @@ export function Clock({
         </span>
       </div>
       <div className="clock-center">
-        {s.date && (
-          <div className="date">
-            <CalendarDays size={15} />
-            {dt
-              ? new Intl.DateTimeFormat(s.lang, {
-                  weekday: "long",
-                  day: "numeric",
-                  month: s.dateStyle === "long" ? "long" : "short",
-                  year: "numeric",
-                }).format(dt)
-              : "—"}
-          </div>
-        )}
-        <h1
-          className={`clock clock-${s.size} font-${s.font}`}
-          aria-live="off"
-          aria-label={now === null ? undefined : shortTime(now, s)}
-        >
-          {get("hour") ?? "––"}
-          <span className="colon">:</span>
-          {get("minute") ?? "––"}
-          {s.hour12 && <small>{get("dayPeriod")}</small>}
-        </h1>
-        {s.percentage && (
-          <div className="ruler">
-            <div className="metric">
-              <span>{metric}</span>
-              <strong>{percent ?? "—"}%</strong>
+        <div className="clock-face">
+          {s.date && (
+            <div className="date">
+              <CalendarDays size={15} />
+              {dt
+                ? new Intl.DateTimeFormat(s.lang, {
+                    weekday: "long",
+                    day: "numeric",
+                    month: s.dateStyle === "long" ? "long" : "short",
+                    year: "numeric",
+                  }).format(dt)
+                : "—"}
             </div>
-            <div className="ticks" aria-hidden="true">
-              {Array.from({ length: 51 }, (_, i) => (
-                <i
-                  key={i}
-                  className={
-                    (i % 5 === 0 ? "major " : "") +
-                    (i === Math.floor((percent ?? 0) / 2)
-                      ? "current"
-                      : i * 2 < (percent ?? 0)
-                        ? "passed"
-                        : "")
-                  }
-                />
-              ))}
+          )}
+          <h1
+            className={`clock clock-${s.size} font-${s.font}`}
+            aria-live="off"
+            aria-label={now === null ? undefined : shortTime(now, s)}
+          >
+            {get("hour") ?? "––"}
+            <span className="colon">:</span>
+            {get("minute") ?? "––"}
+            {s.hour12 && <small>{get("dayPeriod")}</small>}
+          </h1>
+          {s.percentage && (
+            <div className="ruler">
+              <div className="metric">
+                <span>{metric}</span>
+                <strong>{percent ?? "—"}%</strong>
+              </div>
+              <div className="ticks" aria-hidden="true">
+                {Array.from({ length: 51 }, (_, i) => (
+                  <i
+                    key={i}
+                    className={
+                      (i % 5 === 0 ? "major " : "") +
+                      (i === Math.floor((percent ?? 0) / 2)
+                        ? "current"
+                        : i * 2 < (percent ?? 0)
+                          ? "passed"
+                          : "")
+                    }
+                  />
+                ))}
+              </div>
+              <div className="ruler-labels" aria-hidden="true">
+                {["0", "25", "50", "75", "100%"].map((n) => (
+                  <span key={n}>{n}</span>
+                ))}
+              </div>
             </div>
-            <div className="ruler-labels" aria-hidden="true">
-              {["0", "25", "50", "75", "100%"].map((n) => (
-                <span key={n}>{n}</span>
-              ))}
+          )}
+        </div>
+        <div className="session-details">
+          {a && run && pos ? (
+            <div className="session">
+              <small>
+                <Activity size={14} /> {id ? "SESI" : "SESSION"} {a.index + 1}/
+                {run.blocks.length}
+              </small>
+              <h2>{a.name}</h2>
+              <p>
+                {shortTime(a.start, s)} – {shortTime(a.end, s)} ·{" "}
+                {Math.ceil(pos.remaining / 60000)}{" "}
+                {id ? "menit tersisa" : "min left"}
+              </p>
+              {s.progress && <progress max={1} value={pos.progress} />}
             </div>
-          </div>
-        )}
-        {a && run && pos ? (
-          <div className="session">
-            <small>
-              <Activity size={14} /> {id ? "SESI" : "SESSION"} {a.index + 1}/
-              {run.blocks.length}
-            </small>
-            <h2>{a.name}</h2>
-            <p>
-              {shortTime(a.start, s)} – {shortTime(a.end, s)} ·{" "}
-              {Math.ceil(pos.remaining / 60000)}{" "}
-              {id ? "menit tersisa" : "min left"}
+          ) : null}
+          {run && s.upcoming && pos?.next && (
+            <p className="next-session">
+              {id ? "Berikutnya" : "Up next"} · {pos.next.name} ·{" "}
+              {shortTime(pos.next.start, s)} · {pos.next.minutes} min
             </p>
-            {s.progress && <progress max={1} value={pos.progress} />}
-          </div>
-        ) : null}
-        {run && s.upcoming && pos?.next && (
-          <p className="next-session">
-            {id ? "Berikutnya" : "Up next"} · {pos.next.name} ·{" "}
-            {shortTime(pos.next.start, s)} · {pos.next.minutes} min
-          </p>
-        )}
+          )}
+        </div>
         <div className="clock-actions">
           <button className="primary" onClick={edit}>
             <Plus size={16} />

@@ -235,3 +235,37 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
     }
   }
 });
+test("fullscreen anchors session details below the clock at the viewport edge", async () => {
+  const { ctx, p } = await visit();
+  try {
+    await p.getByRole("button", { name: /Balanced Study/ }).click();
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.locator(".session h2").waitFor();
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+      [844, 390],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.keyboard.press("f");
+      await p.waitForSelector(".workspace.focused");
+      await p.evaluate(() => document.fonts.ready);
+      const layout = await p.evaluate(() => {
+        const box = (selector) =>
+          document.querySelector(selector).getBoundingClientRect();
+        return {
+          bottom: innerHeight - box(".next-session").bottom,
+          gap: box(".session").top - box(".ruler").bottom,
+        };
+      });
+      assert.ok(
+        layout.bottom >= 0 && layout.bottom <= 24 && layout.gap >= 0,
+        JSON.stringify({ width, height, ...layout }),
+      );
+      await p.keyboard.press("f");
+      await p.waitForSelector(".workspace:not(.focused)");
+    }
+  } finally {
+    await ctx.close();
+  }
+});
