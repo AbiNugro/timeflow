@@ -1,0 +1,237 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright";
+let browser, server, base;
+before(async () => {
+  server = spawn(process.execPath, ["scripts/serve.mjs"], {
+    env: { ...process.env, PORT: "0" },
+    windowsHide: true,
+  });
+  const [buffer] = await once(server.stdout, "data");
+  base = buffer.toString().trim().split(" ").at(-1);
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+async function visit(size = { width: 1365, height: 840 }) {
+  const ctx = await browser.newContext({
+    viewport: size,
+    timezoneId: "Asia/Jakarta",
+  });
+  const p = await ctx.newPage();
+  await p.goto(base);
+  await p.waitForFunction(() =>
+    /\d/.test(document.querySelector("h1")?.textContent || ""),
+  );
+  return { ctx, p };
+}
+test("layout remains in viewport and focus controls work", async () => {
+  const { ctx, p } = await visit();
+  try {
+    for (const [name, width, height] of [
+      ["desktop", 1365, 840],
+      ["tablet", 768, 1024],
+      ["mobile", 390, 844],
+      ["landscape", 844, 390],
+      ["small", 320, 640],
+    ]) {
+      await p.setViewportSize({ width, height });
+      await p.evaluate(() => document.fonts.ready);
+      assert.ok(
+        await p.evaluate(() => document.body.scrollWidth <= innerWidth),
+        name,
+      );
+      if (process.env.TIMEFLOW_EVIDENCE) {
+        await mkdir(process.env.TIMEFLOW_EVIDENCE, { recursive: true });
+        await p.screenshot({
+          path: join(process.env.TIMEFLOW_EVIDENCE, name + ".png"),
+          fullPage: true,
+        });
+      }
+    }
+    await p.keyboard.press("f");
+    await p.waitForSelector(".workspace.focused");
+    assert.ok(await p.evaluate(() => !!document.fullscreenElement));
+    await p.mouse.move(10, 10);
+    assert.equal(await p.getByRole("navigation").count(), 0);
+    await p.getByRole("button", { name: "Keluar layar penuh" }).click();
+    await p.waitForSelector(".workspace:not(.focused)");
+    await p.evaluate(() => {
+      document.documentElement.requestFullscreen = async () => {
+        throw Error("unavailable");
+      };
+    });
+    await p.keyboard.press("f");
+    await p.waitForSelector(".workspace.focused");
+    assert.equal(await p.evaluate(() => document.fullscreenElement), null);
+    await p.keyboard.press("Escape");
+    await p.waitForSelector(".workspace:not(.focused)");
+    await p.keyboard.press("h");
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Escape");
+  } finally {
+    await ctx.close();
+  }
+});
+test("template → schedule → refresh → next session → history, without duplicate chimes", async () => {
+  const { ctx, p } = await visit();
+  try {
+    await p.clock.install();
+    await p
+      .getByRole("button", { name: "Aktifkan suara", exact: true })
+      .click();
+    await p.getByRole("button", { name: /Balanced Study/ }).click();
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.locator(".session h2", { hasText: "Study Session 1" }).waitFor();
+    const r = await p.evaluate(
+      () => JSON.parse(localStorage.getItem("timeflow:workspace")).run,
+    );
+    await p.reload();
+    await p.locator(".session h2", { hasText: "Study Session 1" }).waitFor();
+    const p2 = await ctx.newPage();
+    await p2.clock.install();
+    await p2.goto(base);
+    await p2.locator(".session h2").waitFor();
+    for (const page of [p, p2]) {
+      await page.evaluate(() => {
+        window.oscillators = 0;
+        const original = AudioContext.prototype.createOscillator;
+        AudioContext.prototype.createOscillator = function () {
+          window.oscillators++;
+          return original.call(this);
+        };
+      });
+      await page.keyboard.press("m");
+      await page.keyboard.press("m");
+    }
+    for (const page of [p, p2]) {
+      await page.clock.setSystemTime(new Date(r.start + 25 * 60000));
+      await page.clock.runFor(1100);
+    }
+    await p.locator(".session h2", { hasText: "Break" }).waitFor();
+    assert.equal(
+      (await p.evaluate(() => window.oscillators)) +
+        (await p2.evaluate(() => window.oscillators)),
+      2,
+    );
+    await p.clock.setSystemTime(new Date(r.start + 60 * 60000));
+    await p.clock.runFor(1100);
+    await p.waitForFunction(
+      () => JSON.parse(localStorage.getItem("timeflow:workspace")).run === null,
+    );
+    const history = await p.evaluate(
+      () => JSON.parse(localStorage.getItem("timeflow:workspace")).history,
+    );
+    assert.equal(history.length, 1);
+    assert.equal(history[0].status, "completed");
+    await p.getByRole("button", { name: "Riwayat", exact: true }).click();
+    await p
+      .getByText(/Balanced Study/)
+      .last()
+      .waitFor();
+  } finally {
+    await ctx.close();
+  }
+});
+test("settings sync across tabs, JSON backup round trip, offline reload", async () => {
+  const { ctx, p } = await visit();
+  try {
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const p2 = await ctx.newPage();
+    await p2.goto(base);
+    await p.getByRole("button", { name: "Pengaturan", exact: true }).click();
+    await p.getByLabel("Tampilkan persentase").uncheck();
+    await p2.waitForFunction(() => !document.querySelector(".metric"));
+    await p.getByRole("button", { name: "Data", exact: true }).click();
+    const download = p.waitForEvent("download");
+    await p.getByRole("button", { name: "Ekspor JSON" }).click();
+    const f = await (await download).path();
+    await p.locator("input[type=file]").setInputFiles(f);
+    await p.getByRole("button", { name: "Lanjutkan" }).click();
+    await p.keyboard.press("Escape");
+    await ctx.setOffline(true);
+    await p.reload();
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByLabel("Nama jadwal", { exact: true }).fill("Offline");
+    await p.getByLabel("Nama aktivitas", { exact: true }).fill("Review");
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.locator(".session h2", { hasText: "Review" }).waitFor();
+  } finally {
+    await ctx.close();
+  }
+});
+test("editing uses centered popups and cancellation requires confirmation", async () => {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 360, height: 740 },
+  ]) {
+    const { ctx, p } = await visit(size);
+    try {
+      async function centered() {
+        const dlg = p.locator("dialog[open]").last();
+        await dlg.waitFor();
+        const r = await dlg.boundingBox();
+        assert.ok(Math.abs(r.x + r.width / 2 - size.width / 2) < 2);
+        assert.ok(Math.abs(r.y + r.height / 2 - size.height / 2) < 2);
+        assert.ok(r.width < size.width && r.height < size.height);
+      }
+      await p.getByRole("button", { name: "Pengaturan", exact: true }).click();
+      await centered();
+      await p.keyboard.press("Escape");
+      await p.getByRole("button", { name: /Balanced Study/ }).click();
+      await centered();
+      await p
+        .getByRole("button", { name: "Tambah aktivitas", exact: true })
+        .click();
+      assert.equal(
+        await p.getByLabel("Nama aktivitas", { exact: true }).count(),
+        5,
+      );
+      await p
+        .getByLabel("Nama aktivitas", { exact: true })
+        .last()
+        .fill("Review");
+      await p
+        .getByRole("button", { name: "Mulai jadwal", exact: true })
+        .click();
+      const start = await p.evaluate(
+        () => JSON.parse(localStorage.getItem("timeflow:workspace")).run.start,
+      );
+      await p.clock.install({ time: new Date(start + 750000) });
+      await p.clock.runFor(1200);
+      await p.waitForFunction(
+        () => document.querySelector(".metric strong")?.textContent === "50%",
+      );
+      await p
+        .getByRole("button", { name: "Batalkan jadwal", exact: true })
+        .click();
+      await centered();
+      await p
+        .getByRole("button", { name: "Batal", exact: true })
+        .last()
+        .click();
+      assert.ok(await p.locator(".session").isVisible());
+      await p
+        .getByRole("button", { name: "Batalkan jadwal", exact: true })
+        .click();
+      await p
+        .getByRole("button", { name: "Ya, batalkan jadwal", exact: true })
+        .click();
+      await p.getByText("Hari berlalu", { exact: true }).waitFor();
+      const data = await p.evaluate(() =>
+        JSON.parse(localStorage.getItem("timeflow:workspace")),
+      );
+      assert.equal(data.run, null);
+      assert.equal(data.history[0].status, "cancelled");
+    } finally {
+      await ctx.close();
+    }
+  }
+});
