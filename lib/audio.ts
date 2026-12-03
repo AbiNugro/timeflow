@@ -1,4 +1,5 @@
 import type { Settings } from "./timeflow";
+type ChimeLevel = "normal" | "ending";
 let ctx: AudioContext | undefined;
 export function unlock() {
   try {
@@ -6,8 +7,9 @@ export function unlock() {
     void ctx.resume().catch(() => {});
   } catch {}
 }
-export function chime(s: Settings, tone = s.tone) {
+export function chime(s: Settings, tone = s.tone, level: ChimeLevel = "normal") {
   if (!ctx || ctx.state !== "running" || tone === "Silent" || !s.volume) return;
+  const peakGain = (s.volume / 100) * (level === "ending" ? 0.24 : 0.08);
   const notes =
     (
       {
@@ -24,7 +26,7 @@ export function chime(s: Settings, tone = s.tone) {
     osc.frequency.value = f;
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(
-      Math.max(0.001, s.volume * 0.0008),
+      Math.max(0.001, peakGain),
       at + 0.025,
     );
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.85);
@@ -34,14 +36,19 @@ export function chime(s: Settings, tone = s.tone) {
     osc.stop(at + 0.88);
   });
 }
-export async function notify(id: string, s: Settings, tone: string) {
+export async function notify(
+  id: string,
+  s: Settings,
+  tone: string,
+  level: ChimeLevel = "normal",
+) {
   if (!s.sound || ctx?.state !== "running") return;
   const play = () => {
     try {
       if (localStorage.getItem("timeflow:notification") === id) return;
       localStorage.setItem("timeflow:notification", id);
     } catch {}
-    chime(s, tone);
+    chime(s, tone, level);
   };
   if (navigator.locks) await navigator.locks.request("timeflow-audio", play);
   else play();

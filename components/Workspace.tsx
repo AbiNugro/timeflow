@@ -232,7 +232,7 @@ export default function Workspace() {
         finished = true;
         const end = r.start + total(r) * 60000;
         if (now - end < 1800)
-          void notify(r.id + ":done", settings, settings.finish);
+          void notify(r.id + ":done", settings, settings.finish, "ending");
         change((d) => (d.run?.id === r.id ? archive(d, "completed", now) : d));
         message(
           settings.lang === "id" ? "Jadwal selesai." : "Schedule completed.",
@@ -243,7 +243,12 @@ export default function Workspace() {
         now - p.active.start < 1800 &&
         (p.active.index > 0 || settings.startSound)
       ) {
-        void notify(r.id + ":" + p.active.index, settings, settings.tone);
+        void notify(
+          r.id + ":" + p.active.index,
+          settings,
+          settings.tone,
+          p.active.index > 0 ? "ending" : "normal",
+        );
       }
       prior = now;
     };

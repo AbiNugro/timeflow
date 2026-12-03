@@ -106,6 +106,17 @@ test("template → schedule → refresh → next session → history, without du
           window.oscillators++;
           return original.call(this);
         };
+        window.chimePeaks = [];
+        const createGain = AudioContext.prototype.createGain;
+        AudioContext.prototype.createGain = function () {
+          const node = createGain.call(this);
+          const ramp = node.gain.exponentialRampToValueAtTime.bind(node.gain);
+          node.gain.exponentialRampToValueAtTime = (value, time) => {
+            if (value > 0.0001) window.chimePeaks.push(value);
+            return ramp(value, time);
+          };
+          return node;
+        };
       });
       await page.keyboard.press("m");
       await page.keyboard.press("m");
@@ -120,8 +131,22 @@ test("template → schedule → refresh → next session → history, without du
         (await p2.evaluate(() => window.oscillators)),
       2,
     );
+    const sessionPeaks = [
+      ...(await p.evaluate(() => window.chimePeaks)),
+      ...(await p2.evaluate(() => window.chimePeaks)),
+    ];
+    assert.deepEqual(sessionPeaks, [0.108, 0.108]);
+    const initialPeakCount = await p.evaluate(() => window.chimePeaks.length);
     await p.clock.setSystemTime(new Date(r.start + 60 * 60000));
     await p.clock.runFor(1100);
+    await p.waitForFunction(
+      (count) => window.chimePeaks.length === count + 2,
+      initialPeakCount,
+    );
+    assert.deepEqual(
+      await p.evaluate((count) => window.chimePeaks.slice(count), initialPeakCount),
+      [0.108, 0.108],
+    );
     await p.waitForFunction(
       () => JSON.parse(localStorage.getItem("timeflow:workspace")).run === null,
     );
