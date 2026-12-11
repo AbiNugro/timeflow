@@ -34,6 +34,7 @@ import {
   total,
   timeline,
   position,
+  pomodoroPresets,
   shortTime,
   type Routine,
   type Draft,
@@ -440,6 +441,17 @@ export default function Workspace() {
               <span className="mobile-label">{t("Pustaka", "Library")}</span>
             </button>
           </div>
+          <div
+            className="wrap pomodoro-shortcuts"
+            role="group"
+            aria-label="Pomodoro"
+          >
+            {pomodoroPresets.map((r) => (
+              <button className="secondary" key={r.id} onClick={() => edit(r)}>
+                {r.name}
+              </button>
+            ))}
+          </div>
           <div className="routine-grid">
             {[...data.templates.slice(0, 2), null].map((r, i) => {
               const I = r
@@ -544,6 +556,19 @@ export default function Workspace() {
                 <Plus size={15} />
                 {t("Buat template", "Create template")}
               </button>
+              {pomodoroPresets.map((r) => (
+                <div className="library-entry" key={`preset:${r.id}`}>
+                  <h3>{r.name}</h3>
+                  <p>
+                    {total(r)} min · {r.blocks.length / 2} {t("putaran", "rounds")}
+                  </p>
+                  <div className="wrap">
+                    <button className="secondary" onClick={() => edit(r)}>
+                      {t("Gunakan", "Use")}
+                    </button>
+                  </div>
+                </div>
+              ))}
               {data.templates.map((r) => (
                 <div className="library-entry" key={r.id}>
                   <h3>{r.name}</h3>

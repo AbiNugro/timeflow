@@ -182,6 +182,42 @@ test("template → schedule → refresh → next session → history, without du
     await ctx.close();
   }
 });
+test("Pomodoro presets work alongside saved templates", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    await p.getByRole("button", { name: /Balanced Study/ }).click();
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Escape");
+    await p.reload();
+
+    await p.getByRole("button", { name: "Pomodoro 25/5", exact: true }).click();
+    const durations = p.getByLabel("Durasi (menit)", { exact: true });
+    await durations.first().waitFor();
+    assert.deepEqual(
+      await durations.evaluateAll((inputs) => inputs.map((i) => i.valueAsNumber)),
+      [25, 5, 25, 5],
+    );
+    await p.keyboard.press("Escape");
+
+    await p.getByRole("button", { name: "Pustaka", exact: true }).click();
+    const library = p.getByRole("dialog");
+    await library.getByRole("heading", { name: "Balanced Study" }).waitFor();
+    await library
+      .locator(".library-entry")
+      .filter({ has: p.getByRole("heading", { name: "Pomodoro 50/10" }) })
+      .getByRole("button", { name: "Gunakan", exact: true })
+      .click();
+    await durations.first().waitFor();
+    assert.deepEqual(
+      await durations.evaluateAll((inputs) => inputs.map((i) => i.valueAsNumber)),
+      [50, 10, 50, 10],
+    );
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.locator(".session h2", { hasText: "Focus 1" }).waitFor();
+  } finally {
+    await ctx.close();
+  }
+});
 test("settings sync across tabs, JSON backup round trip, offline reload", async () => {
   const { ctx, p } = await visit();
   try {

@@ -674,6 +674,9 @@ body:has(dialog[open]) {
   flex-wrap: wrap;
   margin-top: 12px;
 }
+.pomodoro-shortcuts {
+  margin: 0 0 16px;
+}
 .text-btn {
   padding: 8px;
   font-size: 13px;

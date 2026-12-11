@@ -68,6 +68,19 @@ export const presets: Routine[] = [
     ],
   },
 ];
+export const pomodoroPresets: Routine[] = [
+  [25, 5],
+  [50, 10],
+].map(([focus, rest]) => ({
+  id: `pomodoro-${focus}-${rest}`,
+  name: `Pomodoro ${focus}/${rest}`,
+  blocks: [
+    study("Focus 1", focus, "Work"),
+    study("Break", rest, "Break"),
+    study("Focus 2", focus, "Work"),
+    study("Break", rest, "Break"),
+  ],
+}));
 export const initial: Data = {
   version: 1,
   settings: defaults,
