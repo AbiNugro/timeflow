@@ -24,7 +24,6 @@ import {
 import {
   archive,
   draftOf,
-  draftStart,
   blockSeconds,
   duration,
   totalSeconds,
@@ -68,20 +67,9 @@ export default function Workspace() {
       ...d,
       draft: r
         ? draftOf(r)
-        : (d.draft ??
-          (d.run
-            ? {
-                ...draftOf(d.run),
-                immediate: false,
-                date: new Date(
-                  d.run.start -
-                    new Date(d.run.start).getTimezoneOffset() * 60000,
-                )
-                  .toISOString()
-                  .slice(0, 10),
-                time: new Date(d.run.start).toTimeString().slice(0, 5),
-              }
-            : draftOf())),
+        : d.draft
+          ? { ...d.draft, immediate: true }
+          : draftOf(d.run ?? undefined),
     }));
     open("schedule");
   }, []);
@@ -277,14 +265,14 @@ export default function Workspace() {
   const start = (d: Draft) => {
     unlock();
     const go = () => {
-      const start = draftStart(d),
+      const start = Date.now(),
         r = { id: crypto.randomUUID(), name: d.name, blocks: d.blocks, start };
       change((v) => ({
-        ...archive(v, "cancelled", Date.now()),
+        ...archive(v, "cancelled", start),
         run: r,
         draft: null,
       }));
-      if (d.immediate && s.startSound) void notify(r.id + ":0", s, s.tone);
+      if (s.startSound) void notify(r.id + ":0", s, s.tone);
       close();
     };
     if (data.run)

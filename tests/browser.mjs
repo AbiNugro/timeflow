@@ -263,6 +263,17 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T23:15:00+07:00"));
     await openScheduleEditor(p);
+    await p.getByRole("dialog").waitFor();
+    await p.keyboard.press("Escape");
+    await p.evaluate(() => {
+      const key = "timeflow:workspace";
+      const data = JSON.parse(localStorage.getItem(key));
+      Object.assign(data.draft, { immediate: false, date: "2026-12-12", time: "09:00" });
+      localStorage.setItem(key, JSON.stringify(data));
+    });
+    await p.reload();
+    await openScheduleEditor(p);
+    assert.equal(await p.locator('input[type="date"], input[type="time"]').count(), 0);
     const pattern = p.getByRole("combobox", { name: "Pola", exact: true });
     const rounds = p.getByLabel("Jumlah putaran", { exact: true });
     const add = p.getByRole("button", { name: "Tambah Pomodoro", exact: true });
@@ -286,9 +297,16 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
       [50, 10, 50, 10, 50, 10, 25, 5],
     );
 
+    const start = new Date("2026-12-11T23:20:00+07:00");
+    await p.clock.setFixedTime(start);
+    await p.getByText("01 · 23:20 – 00:10", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
     await p.locator(".session h2", { hasText: "Focus 1" }).waitFor();
-    const endTime = p.getByText("Jadwal selesai pukul 02:45", { exact: true });
+    const savedStart = await p.evaluate(() =>
+      JSON.parse(localStorage.getItem("timeflow:workspace")).run.start,
+    );
+    assert.equal(savedStart, start.getTime());
+    const endTime = p.getByText("Jadwal selesai pukul 02:50", { exact: true });
     assert.equal(await endTime.count(), 0);
     await p.keyboard.press("f");
     await endTime.waitFor();
@@ -368,14 +386,10 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
       const start = await p.evaluate(
         () => JSON.parse(localStorage.getItem("timeflow:workspace")).run.start,
       );
-      await p.clock.install({ time: new Date(start + 750000) });
-      await p.clock.runFor(1200);
+      await p.clock.setFixedTime(new Date(start + 750000));
+      await p.getByRole("heading", { name: "12:30", exact: true }).waitFor();
       await p.waitForFunction(
         () => document.querySelector(".progress-value")?.textContent === "50%",
-      );
-      assert.match(
-        await p.locator(".clock").getAttribute("aria-label"),
-        /^12:(28|29|30)$/,
       );
       await p.getByRole("button", { name: "Kelola jadwal", exact: true }).click();
       await p

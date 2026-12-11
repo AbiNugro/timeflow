@@ -144,9 +144,6 @@ export function draftOf(r?: Routine): Draft {
     immediate: true,
   };
 }
-export function draftStart(d: Draft, now = Date.now()) {
-  return d.immediate ? now : new Date(d.date + "T" + d.time).getTime();
-}
 export function dayProgress(now: number) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);

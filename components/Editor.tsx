@@ -8,11 +8,11 @@ import {
   Bookmark,
 } from "lucide-react";
 import { useState } from "react";
+import { useClockTime } from "@/lib/use-clock-time";
 import {
   defaultActivity,
   blockSeconds,
   duration,
-  draftStart,
   maxScheduleBlocks,
   pomodoroBlocks,
   pomodoroPresets,
@@ -82,10 +82,9 @@ export function Editor({
       ],
     });
   };
-  const [previewTime] = useState(() => Date.now());
-  const ts = draftStart(d, previewTime),
-    list = Number.isFinite(ts) ? timeline({ ...d, start: ts }) : [];
-  const valid = (fn: () => void, startCheck?: number) => {
+  const now = useClockTime();
+  const list = now === null ? [] : timeline({ ...d, start: now });
+  const valid = (fn: () => void) => {
     if (
       !d.name.trim() ||
       !d.blocks.length ||
@@ -96,26 +95,12 @@ export function Editor({
           b.minutes < 0 ||
           blockSeconds(b) <= 0 ||
           blockSeconds(b) > 86400,
-      ) ||
-      !Number.isFinite(ts)
+      )
     ) {
       setError(
         t(
-          "Isi nama jadwal, waktu mulai, serta nama dan durasi setiap aktivitas (maksimum 24 jam).",
-          "Enter a schedule name, start time, and a name and duration (up to 24 hours) for every activity.",
-        ),
-      );
-      return;
-    }
-    if (
-      startCheck !== undefined &&
-      !d.immediate &&
-      ts + totalSeconds(d) * 1000 <= startCheck
-    ) {
-      setError(
-        t(
-          "Pilih waktu mulai yang belum melewati akhir jadwal.",
-          "Choose a time that leaves at least one unfinished activity.",
+          "Isi nama jadwal serta nama dan durasi setiap aktivitas (maksimum 24 jam).",
+          "Enter a schedule name and a name and duration (up to 24 hours) for every activity.",
         ),
       );
       return;
@@ -133,34 +118,6 @@ export function Editor({
           onChange={(e) => patch({ name: e.target.value })}
         />
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={d.immediate}
-          onChange={(e) => patch({ immediate: e.target.checked })}
-        />
-        {t("Mulai sekarang", "Start now")}
-      </label>
-      {!d.immediate && (
-        <div className="field-row">
-          <label>
-            {t("Tanggal", "Date")}
-            <input
-              type="date"
-              value={d.date}
-              onChange={(e) => patch({ date: e.target.value })}
-            />
-          </label>
-          <label>
-            {t("Mulai", "Start")}
-            <input
-              type="time"
-              value={d.time}
-              onChange={(e) => patch({ time: e.target.value })}
-            />
-          </label>
-        </div>
-      )}
       <fieldset className="pomodoro-builder">
         <legend>Pomodoro</legend>
         <div className="field-row">
@@ -349,7 +306,7 @@ export function Editor({
         </p>
       )}
       <div className="wrap">
-        <button className="primary" onClick={() => valid(start, Date.now())}>
+        <button className="primary" onClick={() => valid(start)}>
           <Play size={15} />
           {t("Mulai jadwal", "Start schedule")}
         </button>

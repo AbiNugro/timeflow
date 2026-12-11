@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { CalendarDays, Plus, Activity } from "lucide-react";
+import { useClockTime } from "@/lib/use-clock-time";
 import {
   dayProgress,
   position,
@@ -20,21 +20,7 @@ export function Clock({
   focused: boolean;
   edit: () => void;
 }) {
-  const [now, set] = useState<number | null>(null);
-  useEffect(() => {
-    let id: ReturnType<typeof setTimeout>;
-    function tick() {
-      clearTimeout(id);
-      set(Date.now());
-      id = setTimeout(tick, 1000 - (Date.now() % 1000) + 8);
-    }
-    tick();
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearTimeout(id);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, []);
+  const now = useClockTime();
   const id = s.lang === "id",
     dt = now === null ? null : new Date(now),
     parts = dt
