@@ -167,9 +167,6 @@ a {
   margin: 4px 0 9px;
   white-space: nowrap;
 }
-.countdown .clock-seconds {
-  font-size: 0.8em;
-}
 .clock .colon {
   font-weight: 260;
   position: relative;
@@ -260,6 +257,9 @@ a {
 .next-session {
   font-size: 13px;
   color: var(--muted);
+}
+.session-countdown {
+  font-variant-numeric: tabular-nums;
 }
 .next-session {
   margin-top: 12px;

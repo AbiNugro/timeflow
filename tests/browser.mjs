@@ -133,7 +133,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
     const cancel = p.getByRole("button", { name: "Batalkan jadwal", exact: true });
     await cancel.click();
     await p.getByRole("dialog").getByRole("button", { name: "Batal", exact: true }).last().click();
-    await p.locator(".clock.countdown").waitFor();
+    await p.getByRole("timer").waitFor();
     await p.keyboard.press("f");
     await p.waitForSelector(".workspace.focused");
     await cancel.click();
@@ -146,7 +146,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
     await ctx.close();
   }
 });
-test("quick timer counts down seconds from the main clock", async () => {
+test("quick timer counts down seconds below the main clock", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     assert.deepEqual(await p.getByRole("button").allTextContents(), ["", "Buat jadwal"]);
@@ -155,13 +155,13 @@ test("quick timer counts down seconds from the main clock", async () => {
     await p.getByLabel("Menit", { exact: true }).fill("1");
     await p.getByLabel("Detik", { exact: true }).fill("33");
     await p.getByRole("button", { name: "Mulai timer", exact: true }).click();
-    await p.locator(".clock.countdown").waitFor();
+    await p.getByRole("timer").waitFor();
     const run = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).run);
     await p.reload();
-    await p.locator(".clock.countdown").waitFor();
+    await p.getByRole("timer").waitFor();
     await p.clock.setSystemTime(new Date(run.start + 60000));
     await p.clock.runFor(1100);
-    await p.getByRole("heading", { name: /^00:(32|33)$/ }).waitFor();
+    await p.getByRole("timer").filter({ hasText: /^00:(32|33)$/ }).waitFor();
     await p.clock.setSystemTime(new Date(run.start + 93000));
     await p.clock.runFor(1100);
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).waitFor();
@@ -465,7 +465,7 @@ test("schedule editing is inline and cancellation requires confirmation", async 
         () => JSON.parse(localStorage.getItem("timeflow:workspace")).run.start,
       );
       await p.clock.setFixedTime(new Date(start + 750000));
-      await p.getByRole("heading", { name: "12:30", exact: true }).waitFor();
+      await p.getByRole("timer").filter({ hasText: /^12:30$/ }).waitFor();
       await p.waitForFunction(
         () => document.querySelector(".progress-value")?.textContent === "50%",
       );
@@ -497,13 +497,14 @@ test("schedule editing is inline and cancellation requires confirmation", async 
     }
   }
 });
-test("focus mode shows the current time and centers it above the active session", async () => {
+test("both views show the current time with a smaller countdown below the session", async () => {
   const { ctx, p } = await visit();
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T14:30:12+07:00"));
     await openTemplate(p, "Balanced Study");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
-    await p.getByRole("heading", { name: "25:00", exact: true }).waitFor();
+    await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
+    await p.getByRole("timer").filter({ hasText: /^25:00$/ }).waitFor();
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
@@ -520,11 +521,14 @@ test("focus mode shows the current time and centers it above the active session"
           document.querySelector(selector).getBoundingClientRect();
         const clock = box(".clock");
         const sessionTitle = box(".session h2");
+        const timer = box('[role="timer"]');
         return {
           bottom: innerHeight - box(".focus-progress").bottom,
           gap: sessionTitle.top - clock.bottom,
           center: (clock.top + box(".session-details").bottom) / 2,
           toolbarGap: clock.top - box(".focus-toolbar").bottom,
+          timerGap: timer.top - sessionTitle.bottom,
+          timerHeight: timer.height,
           hasRuler: Boolean(document.querySelector(".ruler")),
         };
       });
@@ -535,12 +539,15 @@ test("focus mode shows the current time and centers it above the active session"
           layout.gap <= 24 &&
           Math.abs(layout.center - height / 2) <= 32 &&
           layout.toolbarGap >= 0 &&
+          layout.timerGap >= 0 &&
+          layout.timerHeight < 24 &&
           !layout.hasRuler,
         JSON.stringify({ width, height, ...layout }),
       );
       await p.keyboard.press("f");
       await p.waitForSelector(".workspace:not(.focused)");
-      await p.getByRole("heading", { name: "25:00", exact: true }).waitFor();
+      await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
+      await p.getByRole("timer").filter({ hasText: /^25:00$/ }).waitFor();
     }
   } finally {
     await ctx.close();

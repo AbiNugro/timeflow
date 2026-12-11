@@ -39,7 +39,6 @@ export function Clock({
   const get = (p: string) => parts.find((x) => x.type === p)?.value;
   const pos = run && now !== null ? position(run, now) : null,
     a = pos?.active;
-  const showCountdown = !focused && Boolean(a);
   const remainingSeconds = Math.ceil((pos?.remaining ?? 0) / 1000);
   const hours = Math.floor(remainingSeconds / 3600);
   const minutes = Math.floor(remainingSeconds / 60) % 60;
@@ -58,13 +57,10 @@ export function Clock({
       ? "Hari berlalu"
       : "Day elapsed";
   const showSessionProgress = s.progress && Boolean(a);
-  const clockLabel = showCountdown
-    ? id ? "Hitung mundur" : "Countdown"
-    : id ? "Jam lokal" : "Local clock";
   return (
     <section
       className="clock-area"
-      aria-label={clockLabel}
+      aria-label={id ? "Jam lokal" : "Local clock"}
     >
       <div className="clock-center">
         <div className="clock-face">
@@ -82,28 +78,22 @@ export function Clock({
             </div>
           )}
           <h1
-            className={`clock clock-${s.size} font-${s.font}${showCountdown ? " countdown" : ""}`}
+            className={`clock clock-${s.size} font-${s.font}`}
             aria-live="off"
             aria-label={
-              showCountdown
-                ? countdown
-                : dt
-                  ? parts.map(({ value }) => value).join("").replaceAll(".", ":")
-                  : undefined
+              dt
+                ? parts.map(({ value }) => value).join("").replaceAll(".", ":")
+                : undefined
             }
           >
-            {(!showCountdown || hours > 0) && (
-              <>
-                {showCountdown ? hours : (get("hour") ?? "––")}
-                <span className="colon">:</span>
-              </>
-            )}
-            {showCountdown ? countdownMinutes : (get("minute") ?? "––")}
+            {get("hour") ?? "––"}
+            <span className="colon">:</span>
+            {get("minute") ?? "––"}
             <span className="clock-seconds">
               <span className="colon">:</span>
-              {showCountdown ? seconds : (get("second") ?? "––")}
+              {get("second") ?? "––"}
             </span>
-            {!showCountdown && s.hour12 && <small>{get("dayPeriod")}</small>}
+            {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
         </div>
         <div className="session-details">
@@ -116,7 +106,9 @@ export function Clock({
                 </small>
               )}
               <h2>{a.name}</h2>
-              {!focused && <p>{shortTime(a.start, s)} – {shortTime(a.end, s)}</p>}
+              <p className="session-countdown">
+                <span role="timer">{countdown}</span> {id ? "tersisa" : "remaining"}
+              </p>
             </div>
           ) : null}
           {run && s.upcoming && pos?.next && (
