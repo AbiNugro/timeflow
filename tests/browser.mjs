@@ -98,6 +98,17 @@ test("template → schedule → refresh → next session → history, without du
     await p2.clock.install();
     await p2.goto(base);
     await p2.locator(".session h2").waitFor();
+    const expectedPeakOffsets = [0, 140, 1000, 1140, 2000, 2140];
+    function assertEndingChime(peaks) {
+      assert.deepEqual(
+        peaks.map(({ value }) => value),
+        expectedPeakOffsets.map(() => 0.216),
+      );
+      assert.deepEqual(
+        peaks.map(({ time }) => Math.round((time - peaks[0].time) * 1000)),
+        expectedPeakOffsets,
+      );
+    }
     for (const page of [p, p2]) {
       await page.evaluate(() => {
         window.oscillators = 0;
@@ -112,7 +123,7 @@ test("template → schedule → refresh → next session → history, without du
           const node = createGain.call(this);
           const ramp = node.gain.exponentialRampToValueAtTime.bind(node.gain);
           node.gain.exponentialRampToValueAtTime = (value, time) => {
-            if (value > 0.0001) window.chimePeaks.push(value);
+            if (value > 0.0001) window.chimePeaks.push({ value, time });
             return ramp(value, time);
           };
           return node;
@@ -129,23 +140,24 @@ test("template → schedule → refresh → next session → history, without du
     assert.equal(
       (await p.evaluate(() => window.oscillators)) +
         (await p2.evaluate(() => window.oscillators)),
-      2,
+      expectedPeakOffsets.length,
     );
     const sessionPeaks = [
       ...(await p.evaluate(() => window.chimePeaks)),
       ...(await p2.evaluate(() => window.chimePeaks)),
     ];
-    assert.deepEqual(sessionPeaks, [0.108, 0.108]);
+    assertEndingChime(sessionPeaks);
+    await p2.close();
+    await p.bringToFront();
     const initialPeakCount = await p.evaluate(() => window.chimePeaks.length);
     await p.clock.setSystemTime(new Date(r.start + 60 * 60000));
     await p.clock.runFor(1100);
     await p.waitForFunction(
-      (count) => window.chimePeaks.length === count + 2,
-      initialPeakCount,
+      (count) => window.chimePeaks.length === count,
+      initialPeakCount + expectedPeakOffsets.length,
     );
-    assert.deepEqual(
+    assertEndingChime(
       await p.evaluate((count) => window.chimePeaks.slice(count), initialPeakCount),
-      [0.108, 0.108],
     );
     await p.waitForFunction(
       () => JSON.parse(localStorage.getItem("timeflow:workspace")).run === null,

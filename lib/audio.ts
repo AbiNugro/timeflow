@@ -8,8 +8,11 @@ export function unlock() {
   } catch {}
 }
 export function chime(s: Settings, tone = s.tone, level: ChimeLevel = "normal") {
-  if (!ctx || ctx.state !== "running" || tone === "Silent" || !s.volume) return;
-  const peakGain = (s.volume / 100) * (level === "ending" ? 0.24 : 0.08);
+  const audio = ctx;
+  if (!audio || audio.state !== "running" || tone === "Silent" || !s.volume)
+    return;
+  const ending = level === "ending";
+  const peakGain = (s.volume / 100) * (ending ? 0.48 : 0.08);
   const notes =
     (
       {
@@ -19,22 +22,25 @@ export function chime(s: Settings, tone = s.tone, level: ChimeLevel = "normal") 
         "Zen Bell": [392, 588],
       } as Record<string, number[]>
     )[tone] || [];
-  notes.forEach((f, i) => {
-    const osc = ctx!.createOscillator(),
-      gain = ctx!.createGain(),
-      at = ctx!.currentTime + i * 0.14;
-    osc.frequency.value = f;
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(
-      Math.max(0.001, peakGain),
-      at + 0.025,
-    );
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.85);
-    osc.connect(gain);
-    gain.connect(ctx!.destination);
-    osc.start(at);
-    osc.stop(at + 0.88);
-  });
+  const start = audio.currentTime;
+  for (const delay of ending ? [0, 1, 2] : [0]) {
+    notes.forEach((frequency, index) => {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      const at = start + delay + index * 0.14;
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(
+        Math.max(0.001, peakGain),
+        at + 0.025,
+      );
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.85);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 0.88);
+    });
+  }
 }
 export async function notify(
   id: string,
