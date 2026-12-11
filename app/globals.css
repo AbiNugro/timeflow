@@ -347,6 +347,14 @@ kbd {
 }
 .focused .clock-face {
   grid-row: 1;
+  position: relative;
+}
+.focused .clock-face > .session-countdown {
+  position: absolute;
+  inset-block-start: 100%;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
 }
 .workspace.focused {
   position: fixed;

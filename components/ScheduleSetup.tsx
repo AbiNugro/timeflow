@@ -6,11 +6,15 @@ import { QuickTimer } from "./QuickTimer";
 export function ScheduleSetup({
   id,
   start,
+  sound,
+  toggleSound,
   prepareCustom,
   custom,
 }: {
   id: boolean;
   start: (draft: Draft) => void;
+  sound: boolean;
+  toggleSound: () => void;
   prepareCustom: () => void;
   custom: ReactNode;
 }) {
@@ -39,6 +43,10 @@ export function ScheduleSetup({
           </label>
         ))}
       </fieldset>
+      <label className="switch-row">
+        {id ? "Suara alarm" : "Alarm sound"}
+        <input type="checkbox" checked={sound} onChange={toggleSound} />
+      </label>
       <div hidden={mode !== "timer"}>
         <QuickTimer id={id} start={start} />
       </div>

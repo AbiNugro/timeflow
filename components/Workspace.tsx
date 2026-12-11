@@ -102,6 +102,7 @@ export default function Workspace() {
     open("schedule");
   }, [prepareDraft]);
   const toggleFull = useCallback(async () => {
+    if (snapshot().settings.sound) void unlock();
     if (document.fullscreenElement) {
       await document.exitFullscreen();
       return;
@@ -122,12 +123,22 @@ export default function Workspace() {
     setFocus(true);
   }, [focus]);
   const mute = useCallback(() => {
-    unlock();
+    if (!snapshot().settings.sound) void unlock();
     change((d) => ({
       ...d,
       settings: { ...d.settings, sound: !d.settings.sound },
     }));
   }, []);
+  useEffect(() => {
+    if (!s.sound) return;
+    const prepareAudio = () => void unlock();
+    window.addEventListener("click", prepareAudio, true);
+    window.addEventListener("keydown", prepareAudio, true);
+    return () => {
+      window.removeEventListener("click", prepareAudio, true);
+      window.removeEventListener("keydown", prepareAudio, true);
+    };
+  }, [s.sound]);
   useEffect(() => {
     const f = () => setFocus(!!document.fullscreenElement),
       storage = () =>
@@ -242,7 +253,8 @@ export default function Workspace() {
   useEffect(() => {
     const r = data.run;
     if (!r) return;
-    let prior = Date.now() - 100,
+    // Catch a boundary just reached on load, or crossed since the last tick.
+    let prior = Date.now() - 1800,
       finished = false;
     const tick = () => {
       const now = Date.now(),
@@ -251,7 +263,7 @@ export default function Workspace() {
       if (p.done && !finished) {
         finished = true;
         const end = r.start + totalSeconds(r) * 1000;
-        if (now - end < 1800)
+        if (end > prior)
           void notify(r.id + ":done", settings, settings.finish, "ending");
         change((d) => (d.run?.id === r.id ? archive(d, "completed", now) : d));
         message(
@@ -259,8 +271,7 @@ export default function Workspace() {
         );
       } else if (
         p.active &&
-        p.active.start >= prior &&
-        now - p.active.start < 1800 &&
+        p.active.start > prior &&
         (p.active.index > 0 || settings.startSound)
       ) {
         void notify(
@@ -296,8 +307,8 @@ export default function Workspace() {
     );
   };
   const start = (d: Draft) => {
-    unlock();
     const go = () => {
+      if (snapshot().settings.sound) void unlock();
       const start = Date.now(),
         r = { id: crypto.randomUUID(), name: d.name, blocks: d.blocks, start };
       change((v) => ({
@@ -412,6 +423,8 @@ export default function Workspace() {
             </p>
           )}
           <div className="focus-toolbar-actions">
+            {data.run && !s.sound &&
+              action(t("Aktifkan suara", "Enable sound"), VolumeX, mute)}
             {data.run && (
               <button
                 className="icon"
@@ -521,13 +534,21 @@ export default function Workspace() {
               {title}
             </h1>
             {view === "setup" ? (
-              <ScheduleSetup id={id} start={start} prepareCustom={() => prepareDraft()} custom={editor} />
+              <ScheduleSetup
+                id={id}
+                start={start}
+                sound={s.sound}
+                toggleSound={mute}
+                prepareCustom={() => prepareDraft()}
+                custom={editor}
+              />
             ) : editor}
           </section>
         ) : (
           <Clock
             s={s}
             run={data.run}
+            focused={focus}
             edit={() => (data.run ? edit() : open("setup"))}
             cancel={cancelRun}
             actionRef={clockAction}

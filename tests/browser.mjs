@@ -130,6 +130,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByRole("checkbox", { name: "Suara alarm" }).uncheck();
     await p.getByRole("button", { name: "Mulai timer", exact: true }).click();
     const cancel = p.getByRole("button", { name: "Batalkan jadwal", exact: true });
     await cancel.click();
@@ -137,6 +138,9 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
     await p.getByRole("timer").waitFor();
     await p.keyboard.press("f");
     await p.waitForSelector(".workspace.focused");
+    const enableSound = p.getByRole("button", { name: "Aktifkan suara", exact: true });
+    await enableSound.click();
+    await enableSound.waitFor({ state: "detached" });
     await cancel.click();
     await p.getByRole("button", { name: "Ya, batalkan jadwal", exact: true }).click();
     await cancel.waitFor({ state: "hidden" });
@@ -201,11 +205,47 @@ test("Pomodoro can start directly from the schedule setup on mobile", async () =
     await ctx.close();
   }
 });
+test("focus mode restores alarms after reload and rings at delayed boundaries", async () => {
+  const { ctx, p } = await visit();
+  try {
+    await p.clock.install();
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    assert.ok(await p.getByRole("checkbox", { name: "Suara alarm" }).isChecked());
+    await p.getByRole("button", { name: "Kembali ke jam" }).click();
+    await openTemplate(p, "Balanced Study");
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.getByRole("timer").waitFor();
+    const start = await p.evaluate(() =>
+      JSON.parse(localStorage.getItem("timeflow:workspace")).run.start,
+    );
+    await p.reload();
+    await p.getByRole("timer").waitFor();
+    await p.evaluate(() => {
+      window.alarmNotes = 0;
+      const createOscillator = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function () {
+        window.alarmNotes++;
+        return createOscillator.call(this);
+      };
+    });
+    await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
+    await p.waitForSelector(".workspace.focused");
+    await p.clock.setSystemTime(new Date(start + 25 * 60000 + 5000));
+    await p.clock.runFor(1100);
+    await p.waitForFunction(() => window.alarmNotes === 6);
+    await p.getByRole("timer").filter({ hasText: /^04:5[45]$/ }).waitFor();
+    await p.clock.setSystemTime(new Date(start + 60 * 60000 + 5000));
+    await p.clock.runFor(1100);
+    await p.waitForFunction(() => window.alarmNotes === 12);
+    await p.getByRole("timer").waitFor({ state: "detached" });
+  } finally {
+    await ctx.close();
+  }
+});
 test("template → schedule → refresh → next session → history, without duplicate chimes", async () => {
   const { ctx, p } = await visit();
   try {
     await p.clock.install();
-    await menuItem(p, "Aktifkan suara");
     await openTemplate(p, "Balanced Study");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
     await p.locator(".session h2", { hasText: "Study Session 1" }).waitFor();
@@ -498,7 +538,7 @@ test("schedule editing is inline and cancellation requires confirmation", async 
     }
   }
 });
-test("focus mode shows only the clock and the end time of the whole schedule", async () => {
+test("focus mode shows the clock, small countdown and end time of the whole schedule", async () => {
   const { ctx, p } = await visit();
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T14:30:12+07:00"));
@@ -517,7 +557,7 @@ test("focus mode shows only the clock and the end time of the whole schedule", a
       await p.waitForSelector(".workspace.focused");
       await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
       await p.getByText("Jadwal selesai pukul 15:30", { exact: true }).waitFor();
-      assert.equal(await p.getByRole("timer").count(), 0);
+      await p.getByRole("timer").filter({ hasText: /^25:00$/ }).waitFor();
       assert.equal(await p.locator(".session h2").isVisible(), false);
       assert.equal(await p.locator(".focus-progress").isVisible(), false);
       assert.equal(await p.locator(".date").isVisible(), false);
@@ -527,11 +567,14 @@ test("focus mode shows only the clock and the end time of the whole schedule", a
           document.querySelector(selector).getBoundingClientRect();
         const clock = box(".clock");
         const ends = box(".focus-schedule-end");
+        const timer = box('[role="timer"]');
         return {
           centerX: (clock.left + clock.right) / 2 - innerWidth / 2,
           centerY: (clock.top + clock.bottom) / 2 - innerHeight / 2,
           endLeft: ends.left,
           endTop: ends.top,
+          timerGap: timer.top - clock.bottom,
+          timerHeight: timer.height,
           toolbarGap: clock.top - box(".focus-toolbar").bottom,
         };
       });
@@ -540,6 +583,7 @@ test("focus mode shows only the clock and the end time of the whole schedule", a
           Math.abs(layout.centerY) < 2 &&
           layout.endLeft >= 0 && layout.endLeft < 32 &&
           layout.endTop >= 0 && layout.endTop < 44 &&
+          layout.timerGap >= 0 && layout.timerHeight < 24 &&
           layout.toolbarGap >= 0,
         JSON.stringify({ width, height, ...layout }),
       );

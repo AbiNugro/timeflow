@@ -13,12 +13,14 @@ import {
 export function Clock({
   s,
   run,
+  focused,
   edit,
   cancel,
   actionRef,
 }: {
   s: Settings;
   run: Run | null;
+  focused: boolean;
   edit: () => void;
   cancel: () => void;
   actionRef: Ref<HTMLButtonElement>;
@@ -43,6 +45,11 @@ export function Clock({
   const seconds = String(remainingSeconds % 60).padStart(2, "0");
   const countdownMinutes = String(minutes).padStart(2, "0");
   const countdown = `${hours ? `${hours}:` : ""}${countdownMinutes}:${seconds}`;
+  const countdownLabel = a && (
+    <p className="session-countdown">
+      <span role="timer">{countdown}</span> {id ? "tersisa" : "remaining"}
+    </p>
+  );
   const percent =
     now === null
       ? null
@@ -93,6 +100,7 @@ export function Clock({
             </span>
             {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
+          {focused && countdownLabel}
         </div>
         <div className="session-details">
           {a && run && pos ? (
@@ -104,9 +112,7 @@ export function Clock({
                 </small>
               )}
               <h2>{a.name}</h2>
-              <p className="session-countdown">
-                <span role="timer">{countdown}</span> {id ? "tersisa" : "remaining"}
-              </p>
+              {!focused && countdownLabel}
             </div>
           ) : null}
           {run && s.upcoming && pos?.next && (

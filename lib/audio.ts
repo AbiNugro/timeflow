@@ -1,10 +1,11 @@
 import type { Settings } from "./timeflow";
 type ChimeLevel = "normal" | "ending";
 let ctx: AudioContext | undefined;
-export function unlock() {
+let lastNotification: string | undefined;
+export async function unlock() {
   try {
     ctx ??= new AudioContext();
-    void ctx.resume().catch(() => {});
+    if (ctx.state !== "running") await ctx.resume();
   } catch {}
 }
 export function chime(s: Settings, tone = s.tone, level: ChimeLevel = "normal") {
@@ -48,12 +49,20 @@ export async function notify(
   tone: string,
   level: ChimeLevel = "normal",
 ) {
-  if (!s.sound || ctx?.state !== "running") return;
+  if (!s.sound || !s.volume || tone === "Silent" || !ctx) return;
+  const requestedAt = performance.now();
+  if (ctx.state !== "running") await unlock();
   const play = () => {
+    if (
+      ctx?.state !== "running" ||
+      lastNotification === id ||
+      performance.now() - requestedAt > 1800
+    ) return;
     try {
       if (localStorage.getItem("timeflow:notification") === id) return;
       localStorage.setItem("timeflow:notification", id);
     } catch {}
+    lastNotification = id;
     chime(s, tone, level);
   };
   if (navigator.locks) await navigator.locks.request("timeflow-audio", play);

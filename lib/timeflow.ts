@@ -28,7 +28,7 @@ export const defaults = {
   upcoming: true,
   hour12: false,
   dateStyle: "long",
-  sound: false,
+  sound: true,
   volume: 45,
   tone: "Soft Chime",
   finish: "Zen Bell",
