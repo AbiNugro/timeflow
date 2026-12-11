@@ -430,6 +430,7 @@ export default function Workspace() {
         <Clock
           s={s}
           run={data.run}
+          focused={focus}
           edit={() => edit()}
           full={() => void toggleFull()}
           cancel={cancelRun}

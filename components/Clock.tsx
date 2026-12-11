@@ -16,12 +16,14 @@ import {
 export function Clock({
   s,
   run,
+  focused,
   edit,
   full,
   cancel,
 }: {
   s: Settings;
   run: Run | null;
+  focused: boolean;
   edit: () => void;
   full: () => void;
   cancel: () => void;
@@ -72,6 +74,7 @@ export function Clock({
     : id
       ? "Hari berlalu"
       : "Day elapsed";
+  const showSessionProgress = s.progress && Boolean(a);
   return (
     <section
       className="clock-area"
@@ -123,7 +126,7 @@ export function Clock({
             </span>
             {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
-          {s.percentage && (
+          {s.percentage && !focused && (
             <div className="ruler">
               <div className="metric">
                 <span>{metric}</span>
@@ -155,17 +158,22 @@ export function Clock({
         <div className="session-details">
           {a && run && pos ? (
             <div className="session">
-              <small>
-                <Activity size={14} /> {id ? "SESI" : "SESSION"} {a.index + 1}/
-                {run.blocks.length}
-              </small>
+              {!focused && (
+                <small>
+                  <Activity size={14} /> {id ? "SESI" : "SESSION"} {a.index + 1}/
+                  {run.blocks.length}
+                </small>
+              )}
               <h2>{a.name}</h2>
               <p>
-                {shortTime(a.start, s)} – {shortTime(a.end, s)} ·{" "}
+                {!focused &&
+                  `${shortTime(a.start, s)} – ${shortTime(a.end, s)} · `}
                 <span className="session-countdown">{remaining}</span>{" "}
                 {id ? "tersisa" : "left"}
               </p>
-              {s.progress && <progress max={1} value={pos.progress} />}
+              {showSessionProgress && !focused && (
+                <progress max={1} value={pos.progress} />
+              )}
             </div>
           ) : null}
           {run && s.upcoming && pos?.next && (
@@ -175,6 +183,18 @@ export function Clock({
             </p>
           )}
         </div>
+        {focused && (s.percentage || showSessionProgress) && (
+          <div className="focus-progress">
+            {s.percentage && (
+              <p>
+                {metric} <span>{percent ?? "—"}%</span>
+              </p>
+            )}
+            {showSessionProgress && (
+              <progress aria-label={metric} max={1} value={pos?.progress} />
+            )}
+          </div>
+        )}
         <div className="clock-actions">
           <button className="primary" onClick={edit}>
             <Plus size={16} />

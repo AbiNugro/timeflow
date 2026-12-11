@@ -363,7 +363,7 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
     }
   }
 });
-test("fullscreen anchors session details below the clock at the viewport edge", async () => {
+test("focus mode centers the clock and session, with progress at the bottom", async () => {
   const { ctx, p } = await visit();
   try {
     await p.getByRole("button", { name: /Balanced Study/ }).click();
@@ -372,6 +372,7 @@ test("fullscreen anchors session details below the clock at the viewport edge", 
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
+      [320, 640],
       [844, 390],
     ]) {
       await p.setViewportSize({ width, height });
@@ -381,13 +382,24 @@ test("fullscreen anchors session details below the clock at the viewport edge", 
       const layout = await p.evaluate(() => {
         const box = (selector) =>
           document.querySelector(selector).getBoundingClientRect();
+        const clock = box(".clock");
+        const sessionTitle = box(".session h2");
         return {
-          bottom: innerHeight - box(".next-session").bottom,
-          gap: box(".session").top - box(".ruler").bottom,
+          bottom: innerHeight - box(".focus-progress").bottom,
+          gap: sessionTitle.top - clock.bottom,
+          center: (clock.top + box(".session-details").bottom) / 2,
+          toolbarGap: clock.top - box(".focus-toolbar").bottom,
+          hasRuler: Boolean(document.querySelector(".ruler")),
         };
       });
       assert.ok(
-        layout.bottom >= 0 && layout.bottom <= 24 && layout.gap >= 0,
+        layout.bottom >= 0 &&
+          layout.bottom <= 24 &&
+          layout.gap >= 0 &&
+          layout.gap <= 24 &&
+          Math.abs(layout.center - height / 2) <= 32 &&
+          layout.toolbarGap >= 0 &&
+          !layout.hasRuler,
         JSON.stringify({ width, height, ...layout }),
       );
       await p.keyboard.press("f");

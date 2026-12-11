@@ -515,7 +515,7 @@ kbd {
 .focused .clock-center {
   padding-top: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto minmax(min-content, 1fr);
+  grid-template-rows: minmax(40px, 1fr) auto auto minmax(min-content, 1fr);
   align-items: center;
   justify-items: center;
 }
@@ -528,11 +528,50 @@ kbd {
 }
 .focused .session-details {
   grid-row: 3;
-  align-self: end;
   text-align: center;
   overflow-wrap: anywhere;
-  max-width: 100%;
+  max-width: min(100%, 44rem);
   display: flow-root;
+}
+.focused .session {
+  margin-top: 2px;
+}
+.focused .session h2 {
+  font-size: clamp(1.375rem, 3.4vw, 2.75rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.focus-progress {
+  grid-row: 4;
+  align-self: end;
+  justify-self: start;
+  width: min(9rem, 100%);
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.focus-progress p {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.focus-progress progress {
+  appearance: none;
+  width: 100%;
+  height: 2px;
+  margin: 6px 0 0;
+  background: var(--line);
+  border: 0;
+}
+.focus-progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.focus-progress progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.focus-progress progress::-moz-progress-bar {
+  background: var(--mint);
 }
 .workspace.focused {
   position: fixed;
@@ -544,6 +583,8 @@ kbd {
 }
 .focused .clock {
   font-size: clamp(70px, 16vw, 240px);
+  line-height: 1;
+  margin-bottom: 0;
 }
 .focus-toolbar {
   position: absolute;
@@ -922,23 +963,8 @@ details {
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .focused .clock-center { grid-template-rows: 1fr auto }
-  .focused .clock-face { grid-row: 1 }
-  .focused .session-details { grid-row: 2 }
-  .focused .clock-area {
-    padding: 0;
-  }
-  .focused .clock-center {
-    padding-top: 0;
-  }
   .focused .clock {
     font-size: 23vh;
-  }
-  .focused .instrument-meta {
-    margin: 0;
-  }
-  .focused .session {
-    margin-top: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
