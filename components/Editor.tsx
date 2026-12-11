@@ -9,13 +9,13 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useClockTime } from "@/lib/use-clock-time";
+import { PomodoroForm } from "./PomodoroForm";
 import {
   defaultActivity,
   blockSeconds,
   duration,
   maxScheduleBlocks,
   pomodoroBlocks,
-  pomodoroPresets,
   shortTime,
   totalSeconds,
   timeline,
@@ -46,8 +46,6 @@ export function Editor({
   const id = s.lang === "id",
     t = (a: string, b: string) => (id ? a : b);
   const [error, setError] = useState("");
-  const [pattern, setPattern] = useState(0);
-  const [roundsInput, setRoundsInput] = useState("2");
   const patch = (v: Partial<Draft>) => {
     setError("");
     set({ ...d, ...v });
@@ -68,20 +66,6 @@ export function Editor({
     firstActivity.category === defaultActivity.category;
   const activities = hasOnlyStarterActivity ? [] : d.blocks;
   const maxRounds = Math.floor((maxScheduleBlocks - activities.length) / 2);
-  const rounds = Number(roundsInput);
-  const validRounds =
-    Number.isInteger(rounds) && rounds >= 1 && rounds <= maxRounds;
-  const addPomodoro = () => {
-    if (!validRounds) return;
-    const preset = pomodoroPresets[pattern];
-    patch({
-      name: d.name.trim() ? d.name : preset.name,
-      blocks: [
-        ...activities,
-        ...pomodoroBlocks(preset.focus, preset.rest, rounds),
-      ],
-    });
-  };
   const now = useClockTime();
   const list = now === null ? [] : timeline({ ...d, start: now });
   const valid = (fn: () => void) => {
@@ -118,56 +102,6 @@ export function Editor({
           onChange={(e) => patch({ name: e.target.value })}
         />
       </label>
-      <fieldset className="pomodoro-builder">
-        <legend>Pomodoro</legend>
-        <div className="field-row">
-          <label>
-            {t("Pola", "Pattern")}
-            <select
-              value={pattern}
-              onChange={(e) => setPattern(Number(e.target.value))}
-            >
-              {pomodoroPresets.map((preset, index) => (
-                <option key={preset.id} value={index}>
-                  {preset.focus}/{preset.rest} min
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("Jumlah putaran", "Number of rounds")}
-            <input
-              type="number"
-              min={1}
-              max={maxRounds}
-              value={roundsInput}
-              disabled={maxRounds < 1}
-              onChange={(e) => setRoundsInput(e.target.value)}
-            />
-          </label>
-        </div>
-        {!validRounds && (
-          <p>
-            {maxRounds < 1
-              ? t(
-                  "Tidak cukup ruang untuk satu putaran.",
-                  "The schedule has no room for another round.",
-                )
-              : t(
-                  `Masukkan 1–${maxRounds} putaran.`,
-                  `Enter 1–${maxRounds} rounds.`,
-                )}
-          </p>
-        )}
-        <button
-          className="secondary"
-          disabled={!validRounds}
-          onClick={addPomodoro}
-        >
-          <Plus size={16} />
-          {t("Tambah Pomodoro", "Add Pomodoro")}
-        </button>
-      </fieldset>
       <h3>{t("Aktivitas", "Activities")}</h3>
       {d.blocks.map((b, i) => (
         <fieldset key={i}>
@@ -182,6 +116,7 @@ export function Editor({
             <input
               maxLength={150}
               value={b.name}
+              placeholder={t("Mis. Baca materi", "e.g. Read notes")}
               onChange={(e) => block(i, { name: e.target.value })}
             />
           </label>
@@ -217,70 +152,73 @@ export function Editor({
                 />
               </label>
             )}
-            <label>
-              {t("Kategori", "Category")}
-              <select
-                value={b.category}
-                onChange={(e) => block(i, { category: e.target.value })}
-              >
-                {[
-                  "",
-                  "Study",
-                  "Work",
-                  "Break",
-                  "Exercise",
-                  "Personal",
-                  "Other",
-                ].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
           </div>
-          <div className="tool-row">
-            {[
-              [ChevronUp, t("Naik", "Move up"), () => move(i, i - 1), i === 0],
-              [
-                ChevronDown,
-                t("Turun", "Move down"),
-                () => move(i, i + 1),
-                i === d.blocks.length - 1,
-              ],
-              [
-                Copy,
-                t("Duplikasi", "Duplicate"),
-                () =>
-                  patch({
-                    blocks: [
-                      ...d.blocks.slice(0, i + 1),
-                      { ...b },
-                      ...d.blocks.slice(i + 1),
-                    ],
-                  }),
-                d.blocks.length >= maxScheduleBlocks,
-              ],
-              [
-                Trash2,
-                t("Hapus", "Remove"),
-                () => patch({ blocks: d.blocks.filter((_, j) => j !== i) }),
-                false,
-              ],
-            ].map(([Icon, label, action, disabled]) => {
-              const I = Icon as typeof Copy;
-              return (
-                <button
-                  key={String(label)}
-                  className="icon"
-                  title={String(label)}
-                  aria-label={String(label)}
-                  disabled={Boolean(disabled)}
-                  onClick={action as () => void}
+          <details className="editor-extra activity-options">
+            <summary>{t("Opsi aktivitas", "Activity options")}</summary>
+              <label>
+                {t("Kategori", "Category")}
+                <select
+                  value={b.category}
+                  onChange={(e) => block(i, { category: e.target.value })}
                 >
-                  <I size={16} />
-                </button>
-              );
-            })}
-          </div>
+                  {[
+                    "",
+                    "Study",
+                    "Work",
+                    "Break",
+                    "Exercise",
+                    "Personal",
+                    "Other",
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+            <div className="tool-row">
+              {[
+                [ChevronUp, t("Naik", "Move up"), () => move(i, i - 1), i === 0],
+                [
+                  ChevronDown,
+                  t("Turun", "Move down"),
+                  () => move(i, i + 1),
+                  i === d.blocks.length - 1,
+                ],
+                [
+                  Copy,
+                  t("Duplikasi", "Duplicate"),
+                  () =>
+                    patch({
+                      blocks: [
+                        ...d.blocks.slice(0, i + 1),
+                        { ...b },
+                        ...d.blocks.slice(i + 1),
+                      ],
+                    }),
+                  d.blocks.length >= maxScheduleBlocks,
+                ],
+                [
+                  Trash2,
+                  t("Hapus", "Remove"),
+                  () => patch({ blocks: d.blocks.filter((_, j) => j !== i) }),
+                  false,
+                ],
+              ].map(([Icon, label, action, disabled]) => {
+                const I = Icon as typeof Copy;
+                return (
+                  <button
+                    key={String(label)}
+                    className="icon"
+                    title={String(label)}
+                    aria-label={String(label)}
+                    disabled={Boolean(disabled)}
+                    onClick={action as () => void}
+                  >
+                    <I size={16} />
+                  </button>
+                );
+              })}
+            </div>
+          </details>
         </fieldset>
       ))}
       <button
@@ -295,38 +233,56 @@ export function Editor({
         <Plus size={16} />
         {t("Tambah aktivitas", "Add activity")}
       </button>
-      <p>
-        {d.blocks.length} {t("aktivitas", "activities")} · {duration(totalSeconds(d))} ·{" "}
-        {t("Selesai", "Ends")}{" "}
-        {list.length ? shortTime(list[list.length - 1].end, s) : "—"}
-      </p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+      <details className="editor-extra">
+        <summary>{t("Tambahkan putaran Pomodoro", "Add Pomodoro rounds")}</summary>
+        <PomodoroForm
+          id={id}
+          maxRounds={maxRounds}
+          action={t("Tambah Pomodoro", "Add Pomodoro")}
+          variant="secondary"
+          onSubmit={({ name, focus, rest }, rounds) =>
+            patch({
+              name: d.name.trim() ? d.name : name,
+              blocks: [...activities, ...pomodoroBlocks(focus, rest, rounds)],
+            })
+          }
+        />
+      </details>
+      {end && (
+        <button className="text-btn danger" onClick={end}>
+          {t("Batalkan jadwal", "Cancel schedule")}
+        </button>
       )}
-      <div className="wrap">
+      <details className="editor-extra">
+        <summary>{t("Opsi draf dan template", "Draft and template options")}</summary>
+        <div className="wrap">
+          <button className="secondary" onClick={() => valid(save)}>
+            {t("Simpan draft", "Save draft")}
+          </button>
+          <button className="secondary" onClick={() => valid(template)}>
+            <Bookmark size={15} />
+            {t("Simpan template", "Save template")}
+          </button>
+          <button className="text-btn" onClick={clear}>
+            {t("Hapus draft", "Delete draft")}
+          </button>
+        </div>
+      </details>
+      <div className="editor-submit">
+        <p>
+          {d.blocks.length} {t("aktivitas", "activities")} · {duration(totalSeconds(d))} ·{" "}
+          {t("Perkiraan selesai", "Estimated end")}{" "}
+          {list.length ? shortTime(list[list.length - 1].end, s) : "—"}
+        </p>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
         <button className="primary" onClick={() => valid(start)}>
           <Play size={15} />
           {t("Mulai jadwal", "Start schedule")}
         </button>
-        <button className="secondary" onClick={() => valid(save)}>
-          {t("Simpan draft", "Save draft")}
-        </button>
-        <button className="secondary" onClick={() => valid(template)}>
-          <Bookmark size={15} />
-          {t("Simpan template", "Save template")}
-        </button>
-      </div>
-      <div className="wrap">
-        <button className="text-btn" onClick={clear}>
-          {t("Hapus draft", "Delete draft")}
-        </button>
-        {end && (
-          <button className="text-btn danger" onClick={end}>
-            {t("Batalkan jadwal", "Cancel schedule")}
-          </button>
-        )}
       </div>
     </div>
   );

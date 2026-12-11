@@ -45,7 +45,7 @@ async function openTemplate(p, name) {
 }
 async function openScheduleEditor(p) {
   await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
-  await p.getByRole("button", { name: "Jadwal & Pomodoro", exact: true }).click();
+  await p.getByText("Kustom", { exact: true }).click();
 }
 test("layout remains in viewport and focus controls work", async () => {
   const { ctx, p } = await visit();
@@ -123,6 +123,34 @@ test("quick timer counts down seconds from the main clock", async () => {
     const history = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).history);
     assert.equal(history[0].status, "completed");
     assert.equal(history[0].stopped - run.start, 93000);
+  } finally {
+    await ctx.close();
+  }
+});
+test("Pomodoro can start directly from the schedule setup on mobile", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByRole("heading", { name: "Buat jadwal", exact: true }).waitFor();
+    assert.equal(await p.getByRole("dialog").count(), 0);
+    await p.getByRole("button", { name: "Kembali ke jam", exact: true }).click();
+    await p.locator(".clock").waitFor();
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    const timerMode = p.getByRole("radio", { name: "Timer", exact: true });
+    assert.ok(await timerMode.isChecked());
+    await timerMode.press("ArrowRight");
+    assert.ok(await p.getByRole("radio", { name: "Pomodoro", exact: true }).isChecked());
+    assert.equal(await p.getByRole("button", { name: "Mulai timer", exact: true }).count(), 0);
+    await p.getByRole("combobox", { name: "Pola fokus dan istirahat" })
+      .selectOption({ label: "50 menit fokus / 10 menit jeda" });
+    await p.getByRole("spinbutton", { name: "Jumlah putaran" }).fill("3");
+    await p.getByText("Total 180 menit", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Mulai Pomodoro", exact: true }).click();
+    await p.getByRole("heading", { name: "Focus 1", exact: true }).waitFor();
+    const run = await p.evaluate(() =>
+      JSON.parse(localStorage.getItem("timeflow:workspace")).run,
+    );
+    assert.deepEqual(run.blocks.map((block) => block.minutes), [50, 10, 50, 10, 50, 10]);
   } finally {
     await ctx.close();
   }
@@ -226,7 +254,7 @@ test("Pomodoro presets work alongside saved templates", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     await openTemplate(p, "Balanced Study");
-    await p.getByRole("dialog").waitFor();
+    await p.getByRole("heading", { name: "Editor jadwal" }).waitFor();
     await p.keyboard.press("Escape");
     await p.reload();
 
@@ -263,7 +291,7 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T23:15:00+07:00"));
     await openScheduleEditor(p);
-    await p.getByRole("dialog").waitFor();
+    await p.getByRole("heading", { name: "Buat jadwal", exact: true }).waitFor();
     await p.keyboard.press("Escape");
     await p.evaluate(() => {
       const key = "timeflow:workspace";
@@ -274,13 +302,17 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
     await p.reload();
     await openScheduleEditor(p);
     assert.equal(await p.locator('input[type="date"], input[type="time"]').count(), 0);
-    const pattern = p.getByRole("combobox", { name: "Pola", exact: true });
-    const rounds = p.getByLabel("Jumlah putaran", { exact: true });
+    const startButton = p.getByRole("button", { name: "Mulai jadwal", exact: true });
+    const startButtonBox = await startButton.boundingBox();
+    assert.ok(startButtonBox.y + startButtonBox.height <= p.viewportSize().height);
+    await p.getByText("Tambahkan putaran Pomodoro", { exact: true }).click();
+    const pattern = p.getByRole("combobox", { name: "Pola fokus dan istirahat", exact: true });
+    const rounds = p.getByRole("spinbutton", { name: "Jumlah putaran", exact: true });
     const add = p.getByRole("button", { name: "Tambah Pomodoro", exact: true });
 
     await rounds.fill("101");
     assert.ok(await add.isDisabled());
-    await pattern.selectOption({ label: "50/10 min" });
+    await pattern.selectOption({ label: "50 menit fokus / 10 menit jeda" });
     await rounds.fill("3");
     await add.click();
     assert.equal(
@@ -288,7 +320,7 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
       "Pomodoro 50/10",
     );
 
-    await pattern.selectOption({ label: "25/5 min" });
+    await pattern.selectOption({ label: "25 menit fokus / 5 menit jeda" });
     await rounds.fill("1");
     await add.click();
     const durations = p.getByLabel("Durasi (menit)", { exact: true });
@@ -300,7 +332,7 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
     const start = new Date("2026-12-11T23:20:00+07:00");
     await p.clock.setFixedTime(start);
     await p.getByText("01 · 23:20 – 00:10", { exact: true }).waitFor();
-    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await startButton.click();
     await p.locator(".session h2", { hasText: "Focus 1" }).waitFor();
     const savedStart = await p.evaluate(() =>
       JSON.parse(localStorage.getItem("timeflow:workspace")).run.start,
@@ -349,7 +381,7 @@ test("settings sync across tabs, JSON backup round trip, offline reload", async 
     await ctx.close();
   }
 });
-test("editing uses centered popups and cancellation requires confirmation", async () => {
+test("schedule editing is inline and cancellation requires confirmation", async () => {
   for (const size of [
     { width: 1280, height: 800 },
     { width: 360, height: 740 },
@@ -368,7 +400,8 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
       await centered();
       await p.keyboard.press("Escape");
       await openTemplate(p, "Balanced Study");
-      await centered();
+      await p.getByRole("heading", { name: "Editor jadwal" }).waitFor();
+      assert.equal(await p.getByRole("dialog").count(), 0);
       await p
         .getByRole("button", { name: "Tambah aktivitas", exact: true })
         .click();
@@ -400,7 +433,8 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
         .getByRole("button", { name: "Batal", exact: true })
         .last()
         .click();
-      assert.ok(await p.locator(".session").isVisible());
+      assert.ok(await p.getByRole("heading", { name: "Editor jadwal" }).isVisible());
+      assert.ok(await p.evaluate(() => Boolean(JSON.parse(localStorage.getItem("timeflow:workspace")).run)));
       await p
         .getByRole("button", { name: "Batalkan jadwal", exact: true })
         .click();

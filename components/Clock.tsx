@@ -1,4 +1,5 @@
 import { CalendarDays, Plus, Activity } from "lucide-react";
+import type { Ref } from "react";
 import { useClockTime } from "@/lib/use-clock-time";
 import {
   dayProgress,
@@ -14,11 +15,13 @@ export function Clock({
   run,
   focused,
   edit,
+  actionRef,
 }: {
   s: Settings;
   run: Run | null;
   focused: boolean;
   edit: () => void;
+  actionRef: Ref<HTMLButtonElement>;
 }) {
   const now = useClockTime();
   const id = s.lang === "id",
@@ -133,7 +136,7 @@ export function Clock({
           </div>
         )}
         <div className="clock-actions">
-          <button className={run ? "text-btn" : "primary"} onClick={edit}>
+          <button ref={actionRef} className={run ? "text-btn" : "primary"} onClick={edit}>
             {!run && <Plus size={16} />}
             {run
               ? id

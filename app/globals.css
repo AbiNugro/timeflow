@@ -420,12 +420,39 @@ body:has(dialog[open]) {
 .panel-body {
   padding: 24px 24px max(32px, env(safe-area-inset-bottom));
 }
-.panel p {
+.schedule-page {
+  width: min(100%, 33rem);
+  justify-self: center;
+  padding-block: clamp(18px, 5vh, 52px) max(24px, env(safe-area-inset-bottom));
+}
+.focused .schedule-page {
+  padding-top: 58px;
+}
+.schedule-page h1 {
+  margin: 10px 0 24px;
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 570;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.schedule-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--muted);
+  border-radius: 5px;
+}
+html:has(.schedule-page),
+.workspace.focused:has(.schedule-page) {
+  scroll-padding-block-end: 104px;
+}
+:is(.panel, .schedule-page) p {
   color: #aeb5ae;
   font-size: 14px;
   line-height: 1.6;
 }
-.panel h3 {
+:is(.panel, .schedule-page) h3 {
   font-size: 16px;
   font-weight: 570;
 }
@@ -453,6 +480,49 @@ body:has(dialog[open]) {
 .quick-timer button {
   min-height: 44px;
 }
+:is(.panel, .schedule-page) .setup-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  background: var(--bg);
+}
+.setup-modes label {
+  position: relative;
+  cursor: pointer;
+}
+.setup-modes span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  border-radius: 4px;
+}
+.setup-modes input:checked + span {
+  background: #27372d;
+  color: var(--mint);
+}
+.setup-modes input:focus-visible + span {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.pomodoro-rounds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pomodoro-rounds label {
+  width: min(100%, 7.5rem);
+}
+.pomodoro-rounds p {
+  padding-block: 9px;
+}
+.pomodoro-form button {
+  min-height: 44px;
+}
 .menu-actions {
   display: grid;
   gap: 4px;
@@ -464,8 +534,8 @@ body:has(dialog[open]) {
   min-height: 44px;
   text-align: start;
 }
-.panel input:not([type="checkbox"]):not([type="range"]):not([type="file"]),
-.panel select {
+:is(.panel, .schedule-page) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+:is(.panel, .schedule-page) select {
   border: 1px solid #414641;
   background: #191c19;
   color: inherit;
@@ -497,24 +567,45 @@ body:has(dialog[open]) {
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
-.panel fieldset {
+:is(.panel, .schedule-page) fieldset {
   border: 1px solid #373d37;
   border-radius: 6px;
   padding: 12px 14px 5px;
 }
-.panel .pomodoro-builder {
+.editor-extra > summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.editor-extra > .pomodoro-form {
+  margin-top: 14px;
+}
+.activity-options {
+  margin-top: 10px;
+  padding-block: 8px;
+}
+.activity-options > label {
+  margin-top: 10px;
+}
+.panel:has(.editor-submit) {
+  scroll-padding-block: 80px 104px;
+}
+.editor-submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: grid;
-  gap: 12px;
-  min-width: 0;
-  padding-bottom: 12px;
+  gap: 8px;
+  padding: 10px 0 max(8px, env(safe-area-inset-bottom));
+  background: #131513;
+  border-top: 1px solid var(--line);
 }
-.pomodoro-builder .field-row {
-  margin-top: 0;
+.editor-submit .primary {
+  min-height: 44px;
 }
-.pomodoro-builder button {
-  justify-self: start;
+.schedule-page .editor-submit {
+  background: var(--bg);
 }
-.panel legend {
+:is(.panel, .schedule-page) legend {
   font: 11px var(--mono);
   color: var(--mint);
   padding: 0 5px;
@@ -538,7 +629,7 @@ body:has(dialog[open]) {
   font-size: 13px;
 }
 .danger,
-.panel .error {
+:is(.panel, .schedule-page) .error {
   color: #ffaaa6;
 }
 .tabs {
@@ -612,6 +703,12 @@ details {
 @media (max-width: 650px) {
   .shell {
     width: calc(100% - 36px);
+  }
+  .schedule-page {
+    padding-top: 12px;
+  }
+  .schedule-page h1 {
+    margin-block: 5px 18px;
   }
   .bar-inner {
     height: auto;

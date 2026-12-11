@@ -17,6 +17,7 @@ import {
   Library,
   Keyboard,
   Menu,
+  ArrowLeft,
   Plus,
   Copy,
   Trash2,
@@ -40,10 +41,10 @@ import { unlock, notify } from "@/lib/audio";
 import { Clock } from "./Clock";
 import { Panel } from "./Panel";
 import { Editor } from "./Editor";
-import { QuickTimer } from "./QuickTimer";
+import { ScheduleSetup } from "./ScheduleSetup";
 import { Preferences } from "./Preferences";
 import { Mark } from "./Artwork";
-type View = "timer" | "menu" | "schedule" | "settings" | "history" | "library" | "help" | null;
+type View = "setup" | "menu" | "schedule" | "settings" | "history" | "library" | "help" | null;
 type Prompt = Event & { prompt: () => Promise<void> };
 export default function Workspace() {
   const data = useSyncExternalStore(subscribe, snapshot, serverSnapshot),
@@ -59,10 +60,19 @@ export default function Workspace() {
       yes: () => void;
       label?: string;
     } | null>(null);
+  const isScheduleView = view === "setup" || view === "schedule";
+  const scheduleHeading = useRef<HTMLHeadingElement>(null);
+  const clockAction = useRef<HTMLButtonElement>(null);
+  const wasScheduleView = useRef(false);
+  useEffect(() => {
+    if (isScheduleView) scheduleHeading.current?.focus();
+    else if (wasScheduleView.current) clockAction.current?.focus();
+    wasScheduleView.current = isScheduleView;
+  }, [isScheduleView]);
   const installEvent = useRef<Prompt | null>(null);
   const ask = (text: string, yes: () => void, label?: string) =>
     askState({ text, yes, label });
-  const edit = useCallback((r?: Routine) => {
+  const prepareDraft = useCallback((r?: Routine) => {
     change((d) => ({
       ...d,
       draft: r
@@ -71,8 +81,11 @@ export default function Workspace() {
           ? { ...d.draft, immediate: true }
           : draftOf(d.run ?? undefined),
     }));
-    open("schedule");
   }, []);
+  const edit = useCallback((r?: Routine) => {
+    prepareDraft(r);
+    open("schedule");
+  }, [prepareDraft]);
   const toggleFull = useCallback(async () => {
     if (document.fullscreenElement) {
       await document.exitFullscreen();
@@ -170,6 +183,11 @@ export default function Workspace() {
   }, [focus, data.run, s.awake]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isScheduleView && !confirm) {
+        e.preventDefault();
+        open(null);
+        return;
+      }
       if (
         confirm ||
         e.ctrlKey ||
@@ -187,7 +205,7 @@ export default function Workspace() {
           break;
         case "s":
           if (snapshot().run) edit();
-          else open("timer");
+          else open("setup");
           break;
         case "m":
           mute();
@@ -205,7 +223,7 @@ export default function Workspace() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [view, confirm, edit, mute, toggleFull, focus]);
+  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView]);
   useEffect(() => {
     const r = data.run;
     if (!r) return;
@@ -319,7 +337,7 @@ export default function Workspace() {
     ["Esc", t("Tutup", "Close")],
   ];
   const title =
-    view === "timer"
+    view === "setup"
       ? t("Buat jadwal", "Create schedule")
       : view === "menu"
       ? "Menu"
@@ -337,6 +355,27 @@ export default function Workspace() {
   const hidden = focus && idle && s.autoHide && !view;
   const scheduleEnd =
     focus && data.run ? data.run.start + totalSeconds(data.run) * 1000 : null;
+  const draft = data.draft;
+  const editor = draft && (
+    <Editor
+      d={draft}
+      s={s}
+      set={(draft) => change((d) => ({ ...d, draft }))}
+      start={() => start(draft)}
+      save={() => {
+        close();
+        message(t("Draft tersimpan.", "Draft saved."));
+      }}
+      template={saveTemplate}
+      clear={() =>
+        ask(t("Hapus draft jadwal ini?", "Delete this draft?"), () => {
+          change((d) => ({ ...d, draft: null }));
+          close();
+        })
+      }
+      end={data.run ? cancelRun : undefined}
+    />
+  );
   return (
     <main
       className={
@@ -382,26 +421,41 @@ export default function Workspace() {
               <Mark />
               timeflow<span>.</span>
             </a>
-            {action("Menu", Menu, () => open("menu"))}
+            {!isScheduleView && action("Menu", Menu, () => open("menu"))}
           </div>
         </header>
       )}
       <div className="shell body-shell">
-        <Clock
-          s={s}
-          run={data.run}
-          focused={focus}
-          edit={() => (data.run ? edit() : open("timer"))}
-        />
+        {isScheduleView ? (
+          <section className="schedule-page" aria-labelledby="schedule-page-title">
+            <button className="text-btn schedule-back" onClick={close}>
+              <ArrowLeft size={16} />
+              {t("Kembali ke jam", "Back to clock")}
+            </button>
+            <h1 id="schedule-page-title" ref={scheduleHeading} tabIndex={-1}>
+              {title}
+            </h1>
+            {view === "setup" ? (
+              <ScheduleSetup id={id} start={start} prepareCustom={() => prepareDraft()} custom={editor} />
+            ) : editor}
+          </section>
+        ) : (
+          <Clock
+            s={s}
+            run={data.run}
+            focused={focus}
+            edit={() => (data.run ? edit() : open("setup"))}
+            actionRef={clockAction}
+          />
+        )}
       </div>
-      {view && (
+      {view && !isScheduleView && (
         <Panel
           key={view}
           title={title}
           close={close}
           closeLabel={t("Tutup", "Close")}
         >
-          {view === "timer" && <QuickTimer id={id} start={start} schedule={() => edit()} />}
           {view === "menu" && (
             <div className="menu-actions">
               {([
@@ -424,26 +478,6 @@ export default function Workspace() {
                 </button>
               ))}
             </div>
-          )}
-          {view === "schedule" && data.draft && (
-            <Editor
-              d={data.draft}
-              s={s}
-              set={(draft) => change((d) => ({ ...d, draft }))}
-              start={() => start(data.draft!)}
-              save={() => {
-                close();
-                message(t("Draft tersimpan.", "Draft saved."));
-              }}
-              template={saveTemplate}
-              clear={() =>
-                ask(t("Hapus draft jadwal ini?", "Delete this draft?"), () => {
-                  change((d) => ({ ...d, draft: null }));
-                  close();
-                })
-              }
-              end={data.run ? cancelRun : undefined}
-            />
           )}
           {view === "library" && (
             <div className="form-stack">

@@ -4,11 +4,9 @@ import { draftOf, type Draft } from "@/lib/timeflow";
 export function QuickTimer({
   id,
   start,
-  schedule,
 }: {
   id: boolean;
   start: (draft: Draft) => void;
-  schedule: () => void;
 }) {
   const [values, setValues] = useState(["0", "25", "0"]);
   const [hours, minutes, seconds] = values.map(Number);
@@ -37,7 +35,11 @@ export function QuickTimer({
   }
   return (
     <form className="form-stack quick-timer" onSubmit={submit}>
-      <div className="timer-fields">
+      <div
+        className="timer-fields"
+        role="group"
+        aria-label={id ? "Durasi timer" : "Timer duration"}
+      >
         {labels.map((label, index) => (
           <label key={label}>
             {label}
@@ -59,9 +61,6 @@ export function QuickTimer({
       )}
       <button className="primary" disabled={!valid} type="submit">
         {id ? "Mulai timer" : "Start timer"}
-      </button>
-      <button className="text-btn" type="button" onClick={schedule}>
-        {id ? "Jadwal & Pomodoro" : "Schedule & Pomodoro"}
       </button>
     </form>
   );
