@@ -13,14 +13,12 @@ import {
 export function Clock({
   s,
   run,
-  focused,
   edit,
   cancel,
   actionRef,
 }: {
   s: Settings;
   run: Run | null;
-  focused: boolean;
   edit: () => void;
   cancel: () => void;
   actionRef: Ref<HTMLButtonElement>;
@@ -99,7 +97,7 @@ export function Clock({
         <div className="session-details">
           {a && run && pos ? (
             <div className="session">
-              {!focused && run.blocks.length > 1 && (
+              {run.blocks.length > 1 && (
                 <small>
                   <Activity size={14} /> {id ? "SESI" : "SESSION"} {a.index + 1}/
                   {run.blocks.length}

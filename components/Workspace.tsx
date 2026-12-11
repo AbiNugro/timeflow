@@ -447,17 +447,30 @@ export default function Workspace() {
               timeflow<span>.</span>
             </a>
             {!isScheduleView && (
-              <button
-                ref={menuTrigger}
-                type="button"
-                className="icon"
-                aria-label="Menu"
-                aria-expanded={menuOpen}
-                aria-controls="side-menu"
-                onClick={() => open(menuOpen ? null : "menu")}
-              >
-                <Menu size={18} />
-              </button>
+              <div className="topbar-actions">
+                <button
+                  type="button"
+                  className="text-btn focus-entry"
+                  onClick={() => {
+                    close();
+                    void toggleFull();
+                  }}
+                >
+                  <Maximize size={15} />
+                  {t("Mode fokus", "Focus mode")}
+                </button>
+                <button
+                  ref={menuTrigger}
+                  type="button"
+                  className="icon"
+                  aria-label="Menu"
+                  aria-expanded={menuOpen}
+                  aria-controls="side-menu"
+                  onClick={() => open(menuOpen ? null : "menu")}
+                >
+                  <Menu size={18} />
+                </button>
+              </div>
             )}
           </div>
           <nav
@@ -479,10 +492,6 @@ export default function Workspace() {
             </div>
             <div className="menu-actions">
               {([
-                [Maximize, t("Mode fokus", "Focus mode"), () => {
-                  close();
-                  void toggleFull();
-                }],
                 [Library, t("Pustaka template", "Template library"), () => open("library")],
                 [History, t("Riwayat", "History"), () => open("history")],
                 [s.sound ? Volume2 : VolumeX, s.sound ? t("Matikan suara", "Mute") : t("Aktifkan suara", "Enable sound"), () => {
@@ -519,7 +528,6 @@ export default function Workspace() {
           <Clock
             s={s}
             run={data.run}
-            focused={focus}
             edit={() => (data.run ? edit() : open("setup"))}
             cancel={cancelRun}
             actionRef={clockAction}

@@ -77,9 +77,10 @@ test("layout remains in viewport and focus controls work", async () => {
         });
       }
     }
-    await p.keyboard.press("f");
+    await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
     await p.waitForSelector(".workspace.focused");
     assert.ok(await p.evaluate(() => !!document.fullscreenElement));
+    assert.equal(await p.locator(".focus-schedule-end").count(), 0);
     await p.mouse.move(10, 10);
     assert.equal(await p.getByRole("navigation").count(), 0);
     await p.getByRole("button", { name: "Keluar layar penuh" }).click();
@@ -149,7 +150,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
 test("quick timer counts down seconds below the main clock", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
-    assert.deepEqual(await p.getByRole("button").allTextContents(), ["", "Buat jadwal"]);
+    assert.deepEqual(await p.getByRole("button").allTextContents(), ["Mode fokus", "", "Buat jadwal"]);
     await p.clock.install();
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
     await p.getByLabel("Menit", { exact: true }).fill("1");
@@ -497,7 +498,7 @@ test("schedule editing is inline and cancellation requires confirmation", async 
     }
   }
 });
-test("both views show the current time with a smaller countdown below the session", async () => {
+test("focus mode shows only the clock and the end time of the whole schedule", async () => {
   const { ctx, p } = await visit();
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T14:30:12+07:00"));
@@ -512,36 +513,34 @@ test("both views show the current time with a smaller countdown below the sessio
       [844, 390],
     ]) {
       await p.setViewportSize({ width, height });
-      await p.keyboard.press("f");
+      await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
       await p.waitForSelector(".workspace.focused");
       await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
+      await p.getByText("Jadwal selesai pukul 15:30", { exact: true }).waitFor();
+      assert.equal(await p.getByRole("timer").count(), 0);
+      assert.equal(await p.locator(".session h2").isVisible(), false);
+      assert.equal(await p.locator(".focus-progress").isVisible(), false);
+      assert.equal(await p.locator(".date").isVisible(), false);
       await p.evaluate(() => document.fonts.ready);
       const layout = await p.evaluate(() => {
         const box = (selector) =>
           document.querySelector(selector).getBoundingClientRect();
         const clock = box(".clock");
-        const sessionTitle = box(".session h2");
-        const timer = box('[role="timer"]');
+        const ends = box(".focus-schedule-end");
         return {
-          bottom: innerHeight - box(".focus-progress").bottom,
-          gap: sessionTitle.top - clock.bottom,
-          center: (clock.top + box(".session-details").bottom) / 2,
+          centerX: (clock.left + clock.right) / 2 - innerWidth / 2,
+          centerY: (clock.top + clock.bottom) / 2 - innerHeight / 2,
+          endLeft: ends.left,
+          endTop: ends.top,
           toolbarGap: clock.top - box(".focus-toolbar").bottom,
-          timerGap: timer.top - sessionTitle.bottom,
-          timerHeight: timer.height,
-          hasRuler: Boolean(document.querySelector(".ruler")),
         };
       });
       assert.ok(
-        layout.bottom >= 0 &&
-          layout.bottom <= 24 &&
-          layout.gap >= 0 &&
-          layout.gap <= 24 &&
-          Math.abs(layout.center - height / 2) <= 32 &&
-          layout.toolbarGap >= 0 &&
-          layout.timerGap >= 0 &&
-          layout.timerHeight < 24 &&
-          !layout.hasRuler,
+        Math.abs(layout.centerX) < 2 &&
+          Math.abs(layout.centerY) < 2 &&
+          layout.endLeft >= 0 && layout.endLeft < 32 &&
+          layout.endTop >= 0 && layout.endTop < 44 &&
+          layout.toolbarGap >= 0,
         JSON.stringify({ width, height, ...layout }),
       );
       await p.keyboard.press("f");
