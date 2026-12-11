@@ -8,7 +8,6 @@ import {
 } from "react";
 import {
   Clock3,
-  CalendarRange,
   History,
   Volume2,
   VolumeX,
@@ -16,22 +15,19 @@ import {
   Minimize,
   SlidersHorizontal,
   Library,
-  ArrowUpRight,
   Keyboard,
-  Layers,
+  Menu,
   Plus,
   Copy,
   Trash2,
-  BookOpen,
-  GraduationCap,
-  SlidersVertical,
-  HardDrive,
 } from "lucide-react";
 import {
   archive,
   draftOf,
   draftStart,
-  total,
+  blockSeconds,
+  duration,
+  totalSeconds,
   timeline,
   position,
   pomodoroPresets,
@@ -45,9 +41,10 @@ import { unlock, notify } from "@/lib/audio";
 import { Clock } from "./Clock";
 import { Panel } from "./Panel";
 import { Editor } from "./Editor";
+import { QuickTimer } from "./QuickTimer";
 import { Preferences } from "./Preferences";
-import { Artwork, Mark } from "./Artwork";
-type View = "schedule" | "settings" | "history" | "library" | "help" | null;
+import { Mark } from "./Artwork";
+type View = "timer" | "menu" | "schedule" | "settings" | "history" | "library" | "help" | null;
 type Prompt = Event & { prompt: () => Promise<void> };
 export default function Workspace() {
   const data = useSyncExternalStore(subscribe, snapshot, serverSnapshot),
@@ -201,7 +198,8 @@ export default function Workspace() {
           void toggleFull();
           break;
         case "s":
-          edit();
+          if (snapshot().run) edit();
+          else open("timer");
           break;
         case "m":
           mute();
@@ -231,7 +229,7 @@ export default function Workspace() {
         settings = snapshot().settings;
       if (p.done && !finished) {
         finished = true;
-        const end = r.start + total(r) * 60000;
+        const end = r.start + totalSeconds(r) * 1000;
         if (now - end < 1800)
           void notify(r.id + ":done", settings, settings.finish, "ending");
         change((d) => (d.run?.id === r.id ? archive(d, "completed", now) : d));
@@ -333,7 +331,11 @@ export default function Workspace() {
     ["Esc", t("Tutup", "Close")],
   ];
   const title =
-    view === "schedule"
+    view === "timer"
+      ? t("Buat jadwal", "Create schedule")
+      : view === "menu"
+      ? "Menu"
+      : view === "schedule"
       ? t("Editor jadwal", "Schedule editor")
       : view === "library"
         ? t("Pustaka template", "Template library")
@@ -346,7 +348,7 @@ export default function Workspace() {
     timeline(h).filter((b) => b.end <= h.stopped);
   const hidden = focus && idle && s.autoHide && !view;
   const scheduleEnd =
-    focus && data.run ? data.run.start + total(data.run) * 60000 : null;
+    focus && data.run ? data.run.start + totalSeconds(data.run) * 1000 : null;
   return (
     <main
       className={
@@ -370,11 +372,12 @@ export default function Workspace() {
             </p>
           )}
           <button
-            className="exit-focus secondary"
+            className="exit-focus icon"
+            aria-label={t("Keluar layar penuh", "Exit fullscreen")}
+            title={t("Keluar layar penuh", "Exit fullscreen")}
             onClick={() => void toggleFull()}
           >
             <Minimize size={16} />
-            {t("Keluar layar penuh", "Exit fullscreen")}
           </button>
         </div>
       ) : (
@@ -391,38 +394,7 @@ export default function Workspace() {
               <Mark />
               timeflow<span>.</span>
             </a>
-            <nav aria-label={t("Navigasi", "Navigation")}>
-              <button className="nav-active" onClick={close}>
-                <Clock3 />
-                {t("Jam", "Clock")}
-              </button>
-              <button onClick={() => edit()}>
-                <CalendarRange />
-                {t("Jadwal", "Schedule")}
-              </button>
-              <button onClick={() => open("history")}>
-                <History />
-                {t("Riwayat", "History")}
-              </button>
-            </nav>
-            <div className="utilities">
-              {action(
-                s.sound
-                  ? t("Matikan suara", "Mute")
-                  : t("Aktifkan suara", "Enable sound"),
-                s.sound ? Volume2 : VolumeX,
-                mute,
-              )}
-              {action(t("Pengaturan", "Settings"), SlidersHorizontal, () =>
-                open("settings"),
-              )}
-              <i />
-              {action(
-                t("Layar penuh", "Fullscreen"),
-                Maximize,
-                () => void toggleFull(),
-              )}
-            </div>
+            {action("Menu", Menu, () => open("menu"))}
           </div>
         </header>
       )}
@@ -431,105 +403,9 @@ export default function Workspace() {
           s={s}
           run={data.run}
           focused={focus}
-          edit={() => edit()}
-          full={() => void toggleFull()}
-          cancel={cancelRun}
+          edit={() => (data.run ? edit() : open("timer"))}
         />
-        <section className="routines">
-          <div className="section-head">
-            <div>
-              <h2>{t("Rutinitas cepat", "Quick routines")}</h2>
-              <p>
-                {t(
-                  "Pilih template untuk memulai sesi fokus.",
-                  "Choose a template to start a focus session.",
-                )}
-              </p>
-            </div>
-            <button className="library-btn" onClick={() => open("library")}>
-              <Library size={15} />
-              <span className="desktop-label">
-                {t("Pustaka template", "Template library")}
-              </span>
-              <span className="mobile-label">{t("Pustaka", "Library")}</span>
-            </button>
-          </div>
-          <div
-            className="wrap pomodoro-shortcuts"
-            role="group"
-            aria-label="Pomodoro"
-          >
-            {pomodoroPresets.map((r) => (
-              <button className="secondary" key={r.id} onClick={() => edit(r)}>
-                {r.name}
-              </button>
-            ))}
-          </div>
-          <div className="routine-grid">
-            {[...data.templates.slice(0, 2), null].map((r, i) => {
-              const I = r
-                ? i === 0
-                  ? GraduationCap
-                  : BookOpen
-                : SlidersVertical;
-              return (
-                <button
-                  className="routine"
-                  key={r?.id ?? "custom"}
-                  onClick={() =>
-                    r
-                      ? edit(r)
-                      : (change((d) => ({ ...d, draft: draftOf() })),
-                        open("schedule"))
-                  }
-                >
-                  <Artwork variant={r ? i : 2} />
-                  <div className="routine-info">
-                    <div className="routine-title">
-                      <I size={17} />
-                      <h3>
-                        {r?.name ?? t("Rutinitas kustom", "Custom routine")}
-                      </h3>
-                      <ArrowUpRight size={17} />
-                    </div>
-                    <p>
-                      {r ? (
-                        <>
-                          <Clock3 />
-                          {total(r)} min<span>·</span>
-                          <Layers />
-                          {r.blocks.length} {t("aktivitas", "activities")}
-                        </>
-                      ) : (
-                        <>
-                          <Plus />
-                          {t(
-                            "Susun aktivitas sendiri",
-                            "Build your own schedule",
-                          )}
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
       </div>
-      <footer>
-        <div className="shell footer-inner">
-          <span>
-            <HardDrive size={14} />
-            {t("Tersimpan di perangkat ini", "Stored on this device")}
-          </span>
-          <button onClick={() => open("help")}>
-            <Keyboard size={16} />
-            {t("Pintasan keyboard", "Keyboard shortcuts")}
-            <kbd>H</kbd>
-          </button>
-        </div>
-      </footer>
       {view && (
         <Panel
           key={view}
@@ -537,6 +413,30 @@ export default function Workspace() {
           close={close}
           closeLabel={t("Tutup", "Close")}
         >
+          {view === "timer" && <QuickTimer id={id} start={start} schedule={() => edit()} />}
+          {view === "menu" && (
+            <div className="menu-actions">
+              {([
+                [Maximize, t("Mode fokus", "Focus mode"), () => {
+                  close();
+                  void toggleFull();
+                }],
+                [Library, t("Pustaka template", "Template library"), () => open("library")],
+                [History, t("Riwayat", "History"), () => open("history")],
+                [s.sound ? Volume2 : VolumeX, s.sound ? t("Matikan suara", "Mute") : t("Aktifkan suara", "Enable sound"), () => {
+                  mute();
+                  close();
+                }],
+                [SlidersHorizontal, t("Pengaturan", "Settings"), () => open("settings")],
+                [Keyboard, t("Pintasan keyboard", "Keyboard shortcuts"), () => open("help")],
+              ] as const).map(([Icon, label, fn]) => (
+                <button key={label} className="text-btn" onClick={fn}>
+                  <Icon size={17} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {view === "schedule" && data.draft && (
             <Editor
               d={data.draft}
@@ -573,7 +473,7 @@ export default function Workspace() {
                 <div className="library-entry" key={`preset:${r.id}`}>
                   <h3>{r.name}</h3>
                   <p>
-                    {total(r)} min · {r.blocks.length / 2} {t("putaran", "rounds")}
+                    {duration(totalSeconds(r))} · {r.blocks.length / 2} {t("putaran", "rounds")}
                   </p>
                   <div className="wrap">
                     <button className="secondary" onClick={() => edit(r)}>
@@ -586,7 +486,7 @@ export default function Workspace() {
                 <div className="library-entry" key={r.id}>
                   <h3>{r.name}</h3>
                   <p>
-                    {total(r)} min · {r.blocks.length}{" "}
+                    {duration(totalSeconds(r))} · {r.blocks.length}{" "}
                     {t("aktivitas", "activities")}
                   </p>
                   <div className="wrap">
@@ -642,7 +542,7 @@ export default function Workspace() {
                   [
                     data.history
                       .flatMap(nFinished)
-                      .reduce((n, b) => n + b.minutes, 0),
+                      .reduce((n, b) => n + blockSeconds(b), 0) / 60,
                     "Total min",
                   ],
                   [
@@ -653,12 +553,12 @@ export default function Workspace() {
                           new Date(b.end).toDateString() ===
                           new Date().toDateString(),
                       )
-                      .reduce((n, b) => n + b.minutes, 0),
+                      .reduce((n, b) => n + blockSeconds(b), 0) / 60,
                     t("Menit hari ini", "Minutes today"),
                   ],
                 ].map(([n, l]) => (
                   <div key={l}>
-                    <strong>{n}</strong>
+                    <strong>{Math.floor(Number(n))}</strong>
                     <small>{l}</small>
                   </div>
                 ))}
@@ -685,12 +585,11 @@ export default function Workspace() {
                   </p>
                   {timeline(h).map((b) => (
                     <p key={b.index}>
-                      {b.name} · {shortTime(b.start, s)} · {b.minutes} min ·{" "}
-                      {Math.round(
-                        Math.max(0, Math.min(h.stopped, b.end) - b.start) /
-                          60000,
-                      )}{" "}
-                      {t("menit berlalu", "minutes elapsed")}
+                      {b.name} · {shortTime(b.start, s)} · {duration(blockSeconds(b))} ·{" "}
+                      {duration(Math.round(
+                        Math.max(0, Math.min(h.stopped, b.end) - b.start) / 1000,
+                      ))}{" "}
+                      {t("berlalu", "elapsed")}
                     </p>
                   ))}
                 </details>

@@ -5,7 +5,7 @@ import {
   parseData,
   presets,
   timeline,
-  total,
+  totalSeconds,
   position,
   archive,
   shortTime,
@@ -14,7 +14,7 @@ import {
 const run = { ...presets[1], start: new Date(2026, 4, 3, 23, 45).getTime() };
 const blocks = timeline(run);
 test("sequential blocks cross midnight without drift", () => {
-  assert.equal(total(run), 60);
+  assert.equal(totalSeconds(run), 3600);
   assert.equal(blocks[1].start, blocks[0].end);
   assert.equal(new Date(blocks[1].start).getDate(), 4);
 });
@@ -38,6 +38,15 @@ test("completion archives once", () => {
   const d = archive({ ...initial, run }, "completed", end + 9000);
   assert.equal(d.history[0].stopped, end);
   assert.equal(archive(d, "completed", end).history.length, 1);
+});
+test("seconds-only timers survive storage and end at the exact second", () => {
+  const timer = { ...run, blocks: [{ name: "Timer", minutes: 0, seconds: 45, category: "Work" }] };
+  const saved = parseData(JSON.stringify({ ...initial, run: timer }));
+  const end = timer.start + 45000;
+  assert.equal(totalSeconds(saved.run), 45);
+  assert.equal(position(saved.run, end - 1).remaining, 1);
+  assert.ok(position(saved.run, end).done);
+  assert.equal(archive(saved, "completed", end + 900).history[0].stopped, end);
 });
 test("refuses incompatible files, duplicate ids and invalid settings", () => {
   for (const d of [

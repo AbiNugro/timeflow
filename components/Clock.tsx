@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
-import {
-  CalendarDays,
-  Focus,
-  Plus,
-  ArrowUpRight,
-  Activity,
-} from "lucide-react";
+import { CalendarDays, Plus, Activity } from "lucide-react";
 import {
   dayProgress,
   position,
+  blockSeconds,
+  duration,
   shortTime,
   type Settings,
   type Run,
@@ -18,15 +14,11 @@ export function Clock({
   run,
   focused,
   edit,
-  full,
-  cancel,
 }: {
   s: Settings;
   run: Run | null;
   focused: boolean;
   edit: () => void;
-  full: () => void;
-  cancel: () => void;
 }) {
   const [now, set] = useState<number | null>(null);
   useEffect(() => {
@@ -60,9 +52,8 @@ export function Clock({
   const hours = Math.floor(remainingSeconds / 3600);
   const minutes = Math.floor(remainingSeconds / 60) % 60;
   const seconds = String(remainingSeconds % 60).padStart(2, "0");
-  const remaining = hours
-    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
-    : `${minutes}:${seconds}`;
+  const countdownMinutes = String(minutes).padStart(2, "0");
+  const countdown = `${hours ? `${hours}:` : ""}${countdownMinutes}:${seconds}`;
   const percent =
     now === null
       ? null
@@ -75,27 +66,17 @@ export function Clock({
       ? "Hari berlalu"
       : "Day elapsed";
   const showSessionProgress = s.progress && Boolean(a);
+  const clockLabel = a
+    ? id ? "Hitung mundur" : "Countdown"
+    : id ? "Jam lokal" : "Local clock";
   return (
     <section
       className="clock-area"
-      aria-label={id ? "Jam lokal" : "Local clock"}
+      aria-label={clockLabel}
     >
-      <div className="instrument-meta">
-        <span>
-          <i className="live-dot" />
-          {id ? "Waktu lokal" : "Local time"}
-        </span>
-        <span className="zone">
-          {dt
-            ? Intl.DateTimeFormat()
-                .resolvedOptions()
-                .timeZone.replaceAll("_", " ")
-            : "—"}
-        </span>
-      </div>
       <div className="clock-center">
         <div className="clock-face">
-          {s.date && (
+          {s.date && !a && (
             <div className="date">
               <CalendarDays size={15} />
               {dt
@@ -109,85 +90,55 @@ export function Clock({
             </div>
           )}
           <h1
-            className={`clock clock-${s.size} font-${s.font}`}
+            className={`clock clock-${s.size} font-${s.font}${a ? " countdown" : ""}`}
             aria-live="off"
             aria-label={
-              dt
-                ? parts.map(({ value }) => value).join("").replaceAll(".", ":")
-                : undefined
+              a
+                ? countdown
+                : dt
+                  ? parts.map(({ value }) => value).join("").replaceAll(".", ":")
+                  : undefined
             }
           >
-            {get("hour") ?? "––"}
-            <span className="colon">:</span>
-            {get("minute") ?? "––"}
+            {(!a || hours > 0) && (
+              <>
+                {a ? hours : (get("hour") ?? "––")}
+                <span className="colon">:</span>
+              </>
+            )}
+            {a ? countdownMinutes : (get("minute") ?? "––")}
             <span className="clock-seconds">
               <span className="colon">:</span>
-              {get("second") ?? "––"}
+              {a ? seconds : (get("second") ?? "––")}
             </span>
-            {s.hour12 && <small>{get("dayPeriod")}</small>}
+            {!a && s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
-          {s.percentage && !focused && (
-            <div className="ruler">
-              <div className="metric">
-                <span>{metric}</span>
-                <strong>{percent ?? "—"}%</strong>
-              </div>
-              <div className="ticks" aria-hidden="true">
-                {Array.from({ length: 51 }, (_, i) => (
-                  <i
-                    key={i}
-                    className={
-                      (i % 5 === 0 ? "major " : "") +
-                      (i === Math.floor((percent ?? 0) / 2)
-                        ? "current"
-                        : i * 2 < (percent ?? 0)
-                          ? "passed"
-                          : "")
-                    }
-                  />
-                ))}
-              </div>
-              <div className="ruler-labels" aria-hidden="true">
-                {["0", "25", "50", "75", "100%"].map((n) => (
-                  <span key={n}>{n}</span>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
         <div className="session-details">
           {a && run && pos ? (
             <div className="session">
-              {!focused && (
+              {!focused && run.blocks.length > 1 && (
                 <small>
                   <Activity size={14} /> {id ? "SESI" : "SESSION"} {a.index + 1}/
                   {run.blocks.length}
                 </small>
               )}
               <h2>{a.name}</h2>
-              <p>
-                {!focused &&
-                  `${shortTime(a.start, s)} – ${shortTime(a.end, s)} · `}
-                <span className="session-countdown">{remaining}</span>{" "}
-                {id ? "tersisa" : "left"}
-              </p>
-              {showSessionProgress && !focused && (
-                <progress max={1} value={pos.progress} />
-              )}
+              {!focused && <p>{shortTime(a.start, s)} – {shortTime(a.end, s)}</p>}
             </div>
           ) : null}
           {run && s.upcoming && pos?.next && (
             <p className="next-session">
               {id ? "Berikutnya" : "Up next"} · {pos.next.name} ·{" "}
-              {shortTime(pos.next.start, s)} · {pos.next.minutes} min
+              {shortTime(pos.next.start, s)} · {duration(blockSeconds(pos.next))}
             </p>
           )}
         </div>
-        {focused && (s.percentage || showSessionProgress) && (
+        {(s.percentage || showSessionProgress) && (
           <div className="focus-progress">
             {s.percentage && (
               <p>
-                {metric} <span>{percent ?? "—"}%</span>
+                <span>{metric}</span> <span className="progress-value">{percent ?? "—"}%</span>
               </p>
             )}
             {showSessionProgress && (
@@ -196,8 +147,8 @@ export function Clock({
           </div>
         )}
         <div className="clock-actions">
-          <button className="primary" onClick={edit}>
-            <Plus size={16} />
+          <button className={run ? "text-btn" : "primary"} onClick={edit}>
+            {!run && <Plus size={16} />}
             {run
               ? id
                 ? "Kelola jadwal"
@@ -206,16 +157,6 @@ export function Clock({
                 ? "Buat jadwal"
                 : "Create schedule"}
           </button>
-          <button className="secondary" onClick={full}>
-            <Focus size={16} />
-            {id ? "Mode fokus" : "Focus mode"}
-            <ArrowUpRight size={13} />
-          </button>
-          {run && (
-            <button className="text-btn cancel-run" onClick={cancel}>
-              {id ? "Batalkan jadwal" : "Cancel schedule"}
-            </button>
-          )}
         </div>
       </div>
     </section>

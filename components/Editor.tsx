@@ -10,12 +10,14 @@ import {
 import { useState } from "react";
 import {
   defaultActivity,
+  blockSeconds,
+  duration,
   draftStart,
   maxScheduleBlocks,
   pomodoroBlocks,
   pomodoroPresets,
   shortTime,
-  total,
+  totalSeconds,
   timeline,
   type Draft,
   type Settings,
@@ -62,6 +64,7 @@ export function Editor({
     d.blocks.length === 1 &&
     firstActivity.name === defaultActivity.name &&
     firstActivity.minutes === defaultActivity.minutes &&
+    !firstActivity.seconds &&
     firstActivity.category === defaultActivity.category;
   const activities = hasOnlyStarterActivity ? [] : d.blocks;
   const maxRounds = Math.floor((maxScheduleBlocks - activities.length) / 2);
@@ -90,15 +93,16 @@ export function Editor({
         (b) =>
           !b.name.trim() ||
           !Number.isInteger(b.minutes) ||
-          b.minutes <= 0 ||
-          b.minutes > 1440,
+          b.minutes < 0 ||
+          blockSeconds(b) <= 0 ||
+          blockSeconds(b) > 86400,
       ) ||
       !Number.isFinite(ts)
     ) {
       setError(
         t(
-          "Isi nama jadwal, waktu mulai, serta nama dan durasi setiap aktivitas (1–1440 menit).",
-          "Enter a schedule name, start time, and a name and duration (1–1440 minutes) for every activity.",
+          "Isi nama jadwal, waktu mulai, serta nama dan durasi setiap aktivitas (maksimum 24 jam).",
+          "Enter a schedule name, start time, and a name and duration (up to 24 hours) for every activity.",
         ),
       );
       return;
@@ -106,7 +110,7 @@ export function Editor({
     if (
       startCheck !== undefined &&
       !d.immediate &&
-      ts + total(d) * 60000 <= startCheck
+      ts + totalSeconds(d) * 1000 <= startCheck
     ) {
       setError(
         t(
@@ -229,7 +233,7 @@ export function Editor({
               {t("Durasi (menit)", "Duration (minutes)")}
               <input
                 type="number"
-                min={1}
+                min={b.seconds === undefined ? 1 : 0}
                 max={1440}
                 value={b.minutes || ""}
                 onChange={(e) =>
@@ -242,6 +246,20 @@ export function Editor({
                 }
               />
             </label>
+            {b.seconds !== undefined && (
+              <label>
+                {t("Detik", "Seconds")}
+                <input
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={b.seconds}
+                  onChange={(e) => block(i, {
+                    seconds: Math.max(0, Math.min(59, Math.trunc(Number(e.target.value) || 0))),
+                  })}
+                />
+              </label>
+            )}
             <label>
               {t("Kategori", "Category")}
               <select
@@ -321,7 +339,7 @@ export function Editor({
         {t("Tambah aktivitas", "Add activity")}
       </button>
       <p>
-        {d.blocks.length} {t("aktivitas", "activities")} · {total(d)} min ·{" "}
+        {d.blocks.length} {t("aktivitas", "activities")} · {duration(totalSeconds(d))} ·{" "}
         {t("Selesai", "Ends")}{" "}
         {list.length ? shortTime(list[list.length - 1].end, s) : "—"}
       </p>

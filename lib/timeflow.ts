@@ -1,4 +1,9 @@
-export type Block = { name: string; minutes: number; category: string };
+export type Block = {
+  name: string;
+  minutes: number;
+  seconds?: number;
+  category: string;
+};
 export type Routine = { id: string; name: string; blocks: Block[] };
 export type Draft = Routine & {
   date: string;
@@ -94,13 +99,19 @@ export const initial: Data = {
   run: null,
   history: [],
 };
-export const total = (r: Routine) =>
-  r.blocks.reduce((sum, b) => sum + b.minutes, 0);
+export const blockSeconds = (b: Block) => b.minutes * 60 + (b.seconds ?? 0);
+export const totalSeconds = (r: Routine) =>
+  r.blocks.reduce((sum, b) => sum + blockSeconds(b), 0);
+export function duration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return minutes ? `${minutes} min${rest ? ` ${rest} s` : ""}` : `${rest} s`;
+}
 export function timeline(r: Run) {
   let time = r.start;
   return r.blocks.map((b, index) => {
     const start = time;
-    time += b.minutes * 60000;
+    time += blockSeconds(b) * 1000;
     return { ...b, index, start, end: time };
   });
 }
@@ -175,8 +186,13 @@ function validRoutine(v: unknown, draft = false): boolean {
         (draft || !!b.name.trim()) &&
         string(b.category) &&
         Number.isInteger(b.minutes) &&
-        Number(b.minutes) >= (draft ? 0 : 1) &&
-        Number(b.minutes) <= 1440,
+        Number(b.minutes) >= 0 &&
+        (b.seconds === undefined ||
+          (Number.isInteger(b.seconds) &&
+            Number(b.seconds) >= 0 &&
+            Number(b.seconds) < 60)) &&
+        Number(b.minutes) * 60 + Number(b.seconds ?? 0) <= 86400 &&
+        (draft || Number(b.minutes) * 60 + Number(b.seconds ?? 0) > 0),
     )
   );
 }
@@ -257,7 +273,7 @@ export function archive(
     ...data,
     run: null,
     history: [
-      { ...r, status, stopped: Math.min(now, r.start + total(r) * 60000) },
+      { ...r, status, stopped: Math.min(now, r.start + totalSeconds(r) * 1000) },
       ...data.history.filter((h) => h.id !== r.id),
     ],
   };

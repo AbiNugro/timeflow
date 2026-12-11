@@ -1,4 +1,3 @@
-import Image from "next/image";
 export function Mark() {
   return (
     <svg aria-hidden="true" viewBox="0 0 36 36" fill="none">
@@ -8,17 +7,5 @@ export function Mark() {
         ))}
       </g>
     </svg>
-  );
-}
-export function Artwork({ variant = 0 }: { variant?: number }) {
-  return (
-    <Image
-      unoptimized
-      src={`/art/routine-${variant % 3}.webp`}
-      className={`art art-${variant % 3}`}
-      width={960}
-      height={312}
-      alt=""
-    />
   );
 }

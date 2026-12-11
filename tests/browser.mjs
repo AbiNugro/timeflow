@@ -31,6 +31,22 @@ async function visit(size = { width: 1365, height: 840 }) {
   );
   return { ctx, p };
 }
+async function menuItem(p, name) {
+  await p.getByRole("button", { name: "Menu", exact: true }).click();
+  await p.getByRole("button", { name, exact: true }).click();
+}
+async function openTemplate(p, name) {
+  await menuItem(p, "Pustaka template");
+  await p.getByRole("dialog")
+    .locator(".library-entry")
+    .filter({ has: p.getByRole("heading", { name, exact: true }) })
+    .getByRole("button", { name: "Gunakan", exact: true })
+    .click();
+}
+async function openScheduleEditor(p) {
+  await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+  await p.getByRole("button", { name: "Jadwal & Pomodoro", exact: true }).click();
+}
 test("layout remains in viewport and focus controls work", async () => {
   const { ctx, p } = await visit();
   try {
@@ -85,14 +101,38 @@ test("layout remains in viewport and focus controls work", async () => {
     await ctx.close();
   }
 });
+test("quick timer counts down seconds from the main clock", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    assert.deepEqual(await p.getByRole("button").allTextContents(), ["", "Buat jadwal"]);
+    await p.clock.install();
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByLabel("Menit", { exact: true }).fill("1");
+    await p.getByLabel("Detik", { exact: true }).fill("33");
+    await p.getByRole("button", { name: "Mulai timer", exact: true }).click();
+    await p.locator(".clock.countdown").waitFor();
+    const run = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).run);
+    await p.reload();
+    await p.locator(".clock.countdown").waitFor();
+    await p.clock.setSystemTime(new Date(run.start + 60000));
+    await p.clock.runFor(1100);
+    await p.getByRole("heading", { name: /^00:(32|33)$/ }).waitFor();
+    await p.clock.setSystemTime(new Date(run.start + 93000));
+    await p.clock.runFor(1100);
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).waitFor();
+    const history = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).history);
+    assert.equal(history[0].status, "completed");
+    assert.equal(history[0].stopped - run.start, 93000);
+  } finally {
+    await ctx.close();
+  }
+});
 test("template → schedule → refresh → next session → history, without duplicate chimes", async () => {
   const { ctx, p } = await visit();
   try {
     await p.clock.install();
-    await p
-      .getByRole("button", { name: "Aktifkan suara", exact: true })
-      .click();
-    await p.getByRole("button", { name: /Balanced Study/ }).click();
+    await menuItem(p, "Aktifkan suara");
+    await openTemplate(p, "Balanced Study");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
     await p.locator(".session h2", { hasText: "Study Session 1" }).waitFor();
     const r = await p.evaluate(
@@ -173,7 +213,7 @@ test("template → schedule → refresh → next session → history, without du
     );
     assert.equal(history.length, 1);
     assert.equal(history[0].status, "completed");
-    await p.getByRole("button", { name: "Riwayat", exact: true }).click();
+    await menuItem(p, "Riwayat");
     await p
       .getByText(/Balanced Study/)
       .last()
@@ -185,12 +225,12 @@ test("template → schedule → refresh → next session → history, without du
 test("Pomodoro presets work alongside saved templates", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
-    await p.getByRole("button", { name: /Balanced Study/ }).click();
+    await openTemplate(p, "Balanced Study");
     await p.getByRole("dialog").waitFor();
     await p.keyboard.press("Escape");
     await p.reload();
 
-    await p.getByRole("button", { name: "Pomodoro 25/5", exact: true }).click();
+    await openTemplate(p, "Pomodoro 25/5");
     const durations = p.getByLabel("Durasi (menit)", { exact: true });
     await durations.first().waitFor();
     assert.deepEqual(
@@ -199,7 +239,7 @@ test("Pomodoro presets work alongside saved templates", async () => {
     );
     await p.keyboard.press("Escape");
 
-    await p.getByRole("button", { name: "Pustaka", exact: true }).click();
+    await menuItem(p, "Pustaka template");
     const library = p.getByRole("dialog");
     await library.getByRole("heading", { name: "Balanced Study" }).waitFor();
     await library
@@ -222,7 +262,7 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T23:15:00+07:00"));
-    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await openScheduleEditor(p);
     const pattern = p.getByRole("combobox", { name: "Pola", exact: true });
     const rounds = p.getByLabel("Jumlah putaran", { exact: true });
     const add = p.getByRole("button", { name: "Tambah Pomodoro", exact: true });
@@ -270,9 +310,9 @@ test("settings sync across tabs, JSON backup round trip, offline reload", async 
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
     const p2 = await ctx.newPage();
     await p2.goto(base);
-    await p.getByRole("button", { name: "Pengaturan", exact: true }).click();
+    await menuItem(p, "Pengaturan");
     await p.getByLabel("Tampilkan persentase").uncheck();
-    await p2.waitForFunction(() => !document.querySelector(".metric"));
+    await p2.waitForFunction(() => !document.querySelector(".progress-value"));
     await p.getByRole("button", { name: "Data", exact: true }).click();
     const download = p.waitForEvent("download");
     await p.getByRole("button", { name: "Ekspor JSON" }).click();
@@ -282,7 +322,7 @@ test("settings sync across tabs, JSON backup round trip, offline reload", async 
     await p.keyboard.press("Escape");
     await ctx.setOffline(true);
     await p.reload();
-    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await openScheduleEditor(p);
     await p.getByLabel("Nama jadwal", { exact: true }).fill("Offline");
     await p.getByLabel("Nama aktivitas", { exact: true }).fill("Review");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
@@ -306,10 +346,10 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
         assert.ok(Math.abs(r.y + r.height / 2 - size.height / 2) < 2);
         assert.ok(r.width < size.width && r.height < size.height);
       }
-      await p.getByRole("button", { name: "Pengaturan", exact: true }).click();
+      await menuItem(p, "Pengaturan");
       await centered();
       await p.keyboard.press("Escape");
-      await p.getByRole("button", { name: /Balanced Study/ }).click();
+      await openTemplate(p, "Balanced Study");
       await centered();
       await p
         .getByRole("button", { name: "Tambah aktivitas", exact: true })
@@ -331,12 +371,13 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
       await p.clock.install({ time: new Date(start + 750000) });
       await p.clock.runFor(1200);
       await p.waitForFunction(
-        () => document.querySelector(".metric strong")?.textContent === "50%",
+        () => document.querySelector(".progress-value")?.textContent === "50%",
       );
       assert.match(
-        await p.locator(".session-countdown").textContent(),
+        await p.locator(".clock").getAttribute("aria-label"),
         /^12:(28|29|30)$/,
       );
+      await p.getByRole("button", { name: "Kelola jadwal", exact: true }).click();
       await p
         .getByRole("button", { name: "Batalkan jadwal", exact: true })
         .click();
@@ -366,7 +407,7 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
 test("focus mode centers the clock and session, with progress at the bottom", async () => {
   const { ctx, p } = await visit();
   try {
-    await p.getByRole("button", { name: /Balanced Study/ }).click();
+    await openTemplate(p, "Balanced Study");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
     await p.locator(".session h2").waitFor();
     for (const [width, height] of [
