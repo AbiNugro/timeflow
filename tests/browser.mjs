@@ -218,6 +218,51 @@ test("Pomodoro presets work alongside saved templates", async () => {
     await ctx.close();
   }
 });
+test("custom Pomodoro rounds show the whole schedule end time in focus mode", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    await p.clock.setFixedTime(new Date("2026-12-11T23:15:00+07:00"));
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    const pattern = p.getByRole("combobox", { name: "Pola", exact: true });
+    const rounds = p.getByLabel("Jumlah putaran", { exact: true });
+    const add = p.getByRole("button", { name: "Tambah Pomodoro", exact: true });
+
+    await rounds.fill("101");
+    assert.ok(await add.isDisabled());
+    await pattern.selectOption({ label: "50/10 min" });
+    await rounds.fill("3");
+    await add.click();
+    assert.equal(
+      await p.getByLabel("Nama jadwal", { exact: true }).inputValue(),
+      "Pomodoro 50/10",
+    );
+
+    await pattern.selectOption({ label: "25/5 min" });
+    await rounds.fill("1");
+    await add.click();
+    const durations = p.getByLabel("Durasi (menit)", { exact: true });
+    assert.deepEqual(
+      await durations.evaluateAll((inputs) => inputs.map((i) => i.valueAsNumber)),
+      [50, 10, 50, 10, 50, 10, 25, 5],
+    );
+
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.locator(".session h2", { hasText: "Focus 1" }).waitFor();
+    const endTime = p.getByText("Jadwal selesai pukul 02:45", { exact: true });
+    assert.equal(await endTime.count(), 0);
+    await p.keyboard.press("f");
+    await endTime.waitFor();
+    const endBox = await endTime.boundingBox();
+    const exitBox = await p
+      .getByRole("button", { name: "Keluar layar penuh" })
+      .boundingBox();
+    assert.ok(endBox.x + endBox.width < exitBox.x);
+    await p.keyboard.press("f");
+    await endTime.waitFor({ state: "detached" });
+  } finally {
+    await ctx.close();
+  }
+});
 test("settings sync across tabs, JSON backup round trip, offline reload", async () => {
   const { ctx, p } = await visit();
   try {

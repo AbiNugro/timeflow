@@ -345,6 +345,8 @@ export default function Workspace() {
   const nFinished = (h: RecordEntry) =>
     timeline(h).filter((b) => b.end <= h.stopped);
   const hidden = focus && idle && s.autoHide && !view;
+  const scheduleEnd =
+    focus && data.run ? data.run.start + total(data.run) * 60000 : null;
   return (
     <main
       className={
@@ -358,13 +360,23 @@ export default function Workspace() {
       style={{ "--brightness": s.brightness / 100 } as React.CSSProperties}
     >
       {focus ? (
-        <button
-          className="exit-focus secondary"
-          onClick={() => void toggleFull()}
-        >
-          <Minimize size={16} />
-          {t("Keluar layar penuh", "Exit fullscreen")}
-        </button>
+        <div className="focus-toolbar">
+          {scheduleEnd !== null && (
+            <p className="focus-schedule-end">
+              {t("Jadwal selesai pukul", "Schedule ends at")}{" "}
+              <time dateTime={new Date(scheduleEnd).toISOString()}>
+                {shortTime(scheduleEnd, s)}
+              </time>
+            </p>
+          )}
+          <button
+            className="exit-focus secondary"
+            onClick={() => void toggleFull()}
+          >
+            <Minimize size={16} />
+            {t("Keluar layar penuh", "Exit fullscreen")}
+          </button>
+        </div>
       ) : (
         <header className="topbar">
           <div className="shell bar-inner">

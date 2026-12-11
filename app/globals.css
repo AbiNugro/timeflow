@@ -545,11 +545,29 @@ kbd {
 .focused .clock {
   font-size: clamp(70px, 16vw, 240px);
 }
-.exit-focus {
+.focus-toolbar {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.focus-schedule-end {
+  color: var(--muted);
+  font-size: 12px;
+  text-wrap: pretty;
+}
+.focus-schedule-end time {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.exit-focus {
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 .inactive .exit-focus {
   opacity: 0;
@@ -660,6 +678,18 @@ body:has(dialog[open]) {
   border: 1px solid #373d37;
   border-radius: 6px;
   padding: 12px 14px 5px;
+}
+.panel .pomodoro-builder {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.pomodoro-builder .field-row {
+  margin-top: 0;
+}
+.pomodoro-builder button {
+  justify-self: start;
 }
 .panel legend {
   font: 11px var(--mono);

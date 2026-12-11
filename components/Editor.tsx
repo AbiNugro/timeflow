@@ -9,7 +9,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import {
+  defaultActivity,
   draftStart,
+  maxScheduleBlocks,
+  pomodoroBlocks,
+  pomodoroPresets,
   shortTime,
   total,
   timeline,
@@ -40,6 +44,8 @@ export function Editor({
   const id = s.lang === "id",
     t = (a: string, b: string) => (id ? a : b);
   const [error, setError] = useState("");
+  const [pattern, setPattern] = useState(0);
+  const [roundsInput, setRoundsInput] = useState("2");
   const patch = (v: Partial<Draft>) => {
     setError("");
     set({ ...d, ...v });
@@ -50,6 +56,28 @@ export function Editor({
     const list = [...d.blocks];
     [list[i], list[n]] = [list[n], list[i]];
     patch({ blocks: list });
+  };
+  const [firstActivity] = d.blocks;
+  const hasOnlyStarterActivity =
+    d.blocks.length === 1 &&
+    firstActivity.name === defaultActivity.name &&
+    firstActivity.minutes === defaultActivity.minutes &&
+    firstActivity.category === defaultActivity.category;
+  const activities = hasOnlyStarterActivity ? [] : d.blocks;
+  const maxRounds = Math.floor((maxScheduleBlocks - activities.length) / 2);
+  const rounds = Number(roundsInput);
+  const validRounds =
+    Number.isInteger(rounds) && rounds >= 1 && rounds <= maxRounds;
+  const addPomodoro = () => {
+    if (!validRounds) return;
+    const preset = pomodoroPresets[pattern];
+    patch({
+      name: d.name.trim() ? d.name : preset.name,
+      blocks: [
+        ...activities,
+        ...pomodoroBlocks(preset.focus, preset.rest, rounds),
+      ],
+    });
   };
   const [previewTime] = useState(() => Date.now());
   const ts = draftStart(d, previewTime),
@@ -129,6 +157,56 @@ export function Editor({
           </label>
         </div>
       )}
+      <fieldset className="pomodoro-builder">
+        <legend>Pomodoro</legend>
+        <div className="field-row">
+          <label>
+            {t("Pola", "Pattern")}
+            <select
+              value={pattern}
+              onChange={(e) => setPattern(Number(e.target.value))}
+            >
+              {pomodoroPresets.map((preset, index) => (
+                <option key={preset.id} value={index}>
+                  {preset.focus}/{preset.rest} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("Jumlah putaran", "Number of rounds")}
+            <input
+              type="number"
+              min={1}
+              max={maxRounds}
+              value={roundsInput}
+              disabled={maxRounds < 1}
+              onChange={(e) => setRoundsInput(e.target.value)}
+            />
+          </label>
+        </div>
+        {!validRounds && (
+          <p>
+            {maxRounds < 1
+              ? t(
+                  "Tidak cukup ruang untuk satu putaran.",
+                  "The schedule has no room for another round.",
+                )
+              : t(
+                  `Masukkan 1–${maxRounds} putaran.`,
+                  `Enter 1–${maxRounds} rounds.`,
+                )}
+          </p>
+        )}
+        <button
+          className="secondary"
+          disabled={!validRounds}
+          onClick={addPomodoro}
+        >
+          <Plus size={16} />
+          {t("Tambah Pomodoro", "Add Pomodoro")}
+        </button>
+      </fieldset>
       <h3>{t("Aktivitas", "Activities")}</h3>
       {d.blocks.map((b, i) => (
         <fieldset key={i}>
@@ -204,7 +282,7 @@ export function Editor({
                       ...d.blocks.slice(i + 1),
                     ],
                   }),
-                d.blocks.length >= 200,
+                d.blocks.length >= maxScheduleBlocks,
               ],
               [
                 Trash2,
@@ -232,7 +310,7 @@ export function Editor({
       ))}
       <button
         className="secondary"
-        disabled={d.blocks.length >= 200}
+        disabled={d.blocks.length >= maxScheduleBlocks}
         onClick={() =>
           patch({
             blocks: [...d.blocks, { name: "", minutes: 25, category: "" }],

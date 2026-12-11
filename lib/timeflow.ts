@@ -10,6 +10,7 @@ export type RecordEntry = Run & {
   stopped: number;
   status: "completed" | "cancelled";
 };
+export const maxScheduleBlocks = 200;
 export const defaults = {
   lang: "id",
   theme: "black",
@@ -46,6 +47,7 @@ const study = (name: string, minutes: number, category = "Study"): Block => ({
   minutes,
   category,
 });
+export const defaultActivity: Readonly<Block> = study("", 25, "Work");
 export const presets: Routine[] = [
   {
     id: "deep",
@@ -68,18 +70,21 @@ export const presets: Routine[] = [
     ],
   },
 ];
-export const pomodoroPresets: Routine[] = [
+export function pomodoroBlocks(focus: number, rest: number, rounds: number) {
+  return Array.from({ length: rounds }).flatMap((_, index) => [
+    study(`Focus ${index + 1}`, focus, "Work"),
+    study("Break", rest, "Break"),
+  ]);
+}
+export const pomodoroPresets = [
   [25, 5],
   [50, 10],
 ].map(([focus, rest]) => ({
   id: `pomodoro-${focus}-${rest}`,
   name: `Pomodoro ${focus}/${rest}`,
-  blocks: [
-    study("Focus 1", focus, "Work"),
-    study("Break", rest, "Break"),
-    study("Focus 2", focus, "Work"),
-    study("Break", rest, "Break"),
-  ],
+  focus,
+  rest,
+  blocks: pomodoroBlocks(focus, rest, 2),
 }));
 export const initial: Data = {
   version: 1,
@@ -122,7 +127,7 @@ export function draftOf(r?: Routine): Draft {
   return {
     id: crypto.randomUUID(),
     name: r?.name ?? "",
-    blocks: r ? structuredClone(r.blocks) : [study("", 25, "Work")],
+    blocks: r ? structuredClone(r.blocks) : [{ ...defaultActivity }],
     date: dateInput(d),
     time: d.toTimeString().slice(0, 5),
     immediate: true,
@@ -161,7 +166,7 @@ function validRoutine(v: unknown, draft = false): boolean {
     string(v.name) &&
     (draft || !!v.name.trim()) &&
     Array.isArray(v.blocks) &&
-    v.blocks.length <= 200 &&
+    v.blocks.length <= maxScheduleBlocks &&
     (draft || v.blocks.length > 0) &&
     v.blocks.every(
       (b) =>
