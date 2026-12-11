@@ -7,6 +7,10 @@ import {
   timeline,
   totalSeconds,
   position,
+  pausedAt,
+  toggleRunPause,
+  scheduleEnd,
+  blockElapsed,
   archive,
   shortTime,
   defaults,
@@ -27,6 +31,28 @@ test("progress and remaining use absolute time", () => {
   const p = position(run, run.start + 750000);
   assert.equal(p.progress, 0.5);
   assert.equal(p.remaining, 750000);
+});
+test("pausing preserves completed blocks and shifts only the remaining schedule", () => {
+  const at = run.start + 26 * 60000;
+  const resume = at + 2 * 60000;
+  const paused = toggleRunPause(run, at);
+  const saved = parseData(JSON.stringify({ ...initial, run: paused }));
+  assert.equal(pausedAt(saved.run), at);
+  assert.equal(position(saved.run, scheduleEnd(run) + 1).remaining, 4 * 60000);
+  assert.equal(position(saved.run, scheduleEnd(run) + 1).done, false);
+
+  const resumed = toggleRunPause(saved.run, resume);
+  const shifted = timeline(resumed);
+  assert.deepEqual(shifted[0], blocks[0]);
+  assert.equal(shifted[1].end, blocks[1].end + 2 * 60000);
+  assert.equal(position(resumed, resume).remaining, 4 * 60000);
+  assert.equal(scheduleEnd(resumed), scheduleEnd(run) + 2 * 60000);
+  assert.equal(position(resumed, scheduleEnd(resumed)).done, true);
+
+  const record = archive(saved, "cancelled", resume).history[0];
+  assert.equal(record.stopped, resume);
+  assert.equal(blockElapsed(record, timeline(record)[1], record.stopped), 60000);
+  assert.equal(parseData(JSON.stringify({ ...initial, history: [record] })).history.length, 1);
 });
 test("restoring a running schedule skips elapsed activities", () => {
   const saved = parseData(JSON.stringify({ ...initial, run }));

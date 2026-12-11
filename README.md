@@ -19,9 +19,13 @@ Untuk uji browser pada mesin baru, jalankan `npx playwright install chromium`, l
 
 ## Menggunakan TimeFlow
 
-Pilih **Buat jadwal** atau pilih rutinitas. Isi nama, waktu mulai dan aktivitas. Preview menampilkan waktu mulai dan selesai setiap aktivitas. Gunakan tombol panah untuk mengubah urutan. Simpan draft, simpan sebagai template, atau mulai jadwal. Mengganti atau mengakhiri jadwal aktif membutuhkan konfirmasi.
+Di **Buat jadwal**, pilih **Timer** untuk satu hitung mundur, **Pomodoro** untuk putaran fokus dan istirahat, atau **Kustom** untuk menyusun aktivitas sendiri. Jadwal memakai jam perangkat saat dimulai. Kustom menampilkan perkiraan jam selesai serta opsi untuk menyimpan draf atau template. Gunakan **Pakai lagi** di bagian **Terakhir dipakai** untuk langsung mengulang jadwal terakhir.
 
-Jam tetap berjalan saat sesi berganti. Riwayat mencatat sesi terjadwal yang selesai dan menit yang berlalu, termasuk ketika jadwal diakhiri lebih awal. Statistik tidak mengukur perhatian atau kerja aktual.
+Jam perangkat tetap berjalan saat sesi berganti. **Jeda** menahan hitung mundur sesi. **Lanjutkan** meneruskannya dan menggeser jam selesai sesuai lama jeda. Di **Mode fokus**, kontrol ada di pojok kanan atas dan jam selesai seluruh jadwal ada di kiri atas saat jadwal berjalan. Mengganti atau mengakhiri jadwal aktif membutuhkan konfirmasi.
+
+Saat sesi berakhir, TimeFlow menampilkan nama sesi berikutnya dan memutar dering jika suara aktif. Gunakan **Tes suara** di halaman **Buat jadwal** untuk mendengarkan dering sesi. Di **Menu → Riwayat**, **Pakai lagi** memulai jadwal dari awal. Pilih **Edit durasi** untuk mengubah menit atau detik sebelum memulai salinan baru.
+
+Riwayat mencatat sesi terjadwal yang selesai dan waktu aktivitas yang berlalu, termasuk ketika jadwal diakhiri lebih awal. Waktu jeda tidak dihitung sebagai waktu aktivitas. Statistik tidak mengukur perhatian atau kerja aktual.
 
 Di **Pengaturan**, sesuaikan tampilan, bahasa, audio, dan layar. Di bagian **Data**, gunakan **Ekspor JSON** untuk membuat cadangan atau **Impor cadangan** untuk memeriksa ringkasan lalu mengganti data lokal. Cadangan mencakup pengaturan, template, draft, jadwal aktif dan riwayat.
 
@@ -39,7 +43,7 @@ Next.js App Router menghasilkan halaman statis. React menjalankan logika interak
 
 - `app/` memuat halaman, metadata dan gaya responsif.
 - `components/` berisi jam, editor, pustaka, riwayat, pengaturan dan dialog.
-- `lib/timeflow.ts` mendefinisikan struktur data, validasi, interval waktu dan riwayat. Sebuah sesi aktif ketika awal ≤ sekarang < akhir. Render jam memakai timestamp baru, sehingga penundaan tab tidak menggeser jadwal.
+- `lib/timeflow.ts` mendefinisikan struktur data, validasi, interval waktu, jeda, dan riwayat. Posisi sesi memakai timestamp perangkat dan interval jeda yang tersimpan, sehingga durasi tidak bergantung pada jumlah tick browser.
 - `lib/store.ts` menyimpan dokumen JSON berversi pada key `timeflow:workspace` dan menyinkronkan perubahan antartab melalui storage event. Pengaturan lama memperoleh nilai default untuk field baru. Impor menolak versi yang tidak dikenali.
 - `lib/audio.ts` menghasilkan nada dengan Web Audio. Web Locks mengoordinasikan dering antartab bila tersedia. Identitas transisi terakhir disimpan secara lokal.
 - `scripts/build-offline.mjs` membuat service worker berversi berdasarkan konten hasil build. Perubahan cache tidak menghapus data pengguna.
@@ -48,6 +52,10 @@ Next.js App Router menghasilkan halaman statis. React menjalankan logika interak
 ## PWA dan instalasi
 
 Gunakan HTTPS pada server produksi atau localhost untuk pengujian. Setelah build, buka aplikasi sekali saat online dan tunggu cache selesai. Pilih **Pengaturan → Layar → Instal TimeFlow**, atau gunakan menu browser. Di Safari iOS, gunakan Bagikan → Tambah ke Layar Utama. Service worker hanya didaftarkan pada build produksi.
+
+## Uji perangkat
+
+Di Safari pada iPhone dan Chrome pada Android, coba **Tes suara**, lalu jalankan jadwal pendek dengan dua aktivitas. Periksa dering dan pemberitahuan saat sesi berganti, masuk dan keluar **Mode fokus**, lalu pastikan hitung mundur tetap saat dijeda dan jam selesai bergeser setelah dilanjutkan. Ulangi dengan berpindah tab dan mengunci layar untuk mengetahui perilaku browser pada perangkat tersebut.
 
 ## Deployment ke Vercel
 

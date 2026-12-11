@@ -10,7 +10,8 @@ export type Draft = Routine & {
   time: string;
   immediate: boolean;
 };
-export type Run = Routine & { start: number };
+type Pause = { at: number; duration?: number };
+export type Run = Routine & { start: number; pauses?: Pause[] };
 export type RecordEntry = Run & {
   stopped: number;
   status: "completed" | "cancelled";
@@ -102,6 +103,23 @@ export const initial: Data = {
 export const blockSeconds = (b: Block) => b.minutes * 60 + (b.seconds ?? 0);
 export const totalSeconds = (r: Routine) =>
   r.blocks.reduce((sum, b) => sum + blockSeconds(b), 0);
+export function pausedAt(r: Run) {
+  const last = r.pauses?.at(-1);
+  return last?.duration === undefined ? last?.at : undefined;
+}
+export function scheduleEnd(r: Run) {
+  const pauseDuration = r.pauses?.reduce((ms, p) => ms + (p.duration ?? 0), 0) ?? 0;
+  return r.start + totalSeconds(r) * 1000 + pauseDuration;
+}
+export function toggleRunPause(r: Run, now: number): Run {
+  const at = pausedAt(r);
+  const pauses = r.pauses ?? [];
+  if (at !== undefined) {
+    return { ...r, pauses: [...pauses.slice(0, -1), { at, duration: Math.max(0, now - at) }] };
+  }
+  if (now < r.start || now >= scheduleEnd(r)) return r;
+  return { ...r, pauses: [...pauses, { at: now }] };
+}
 export function duration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
@@ -109,21 +127,39 @@ export function duration(seconds: number) {
 }
 export function timeline(r: Run) {
   let time = r.start;
+  const pauses = r.pauses ?? [];
+  let pauseIndex = 0;
   return r.blocks.map((b, index) => {
     const start = time;
     time += blockSeconds(b) * 1000;
+    while (pauses[pauseIndex] && pauses[pauseIndex].at < time) {
+      time += pauses[pauseIndex].duration ?? 0;
+      pauseIndex++;
+    }
     return { ...b, index, start, end: time };
   });
 }
+export function blockElapsed(r: Run, b: { start: number; end: number }, now: number) {
+  const elapsedUntil = Math.min(now, b.end);
+  const pauseDuration = r.pauses?.reduce((ms, pause) => {
+    const start = Math.max(b.start, pause.at);
+    const end = Math.min(elapsedUntil, pause.at + (pause.duration ?? 0));
+    return ms + Math.max(0, end - start);
+  }, 0) ?? 0;
+  return Math.max(0, elapsedUntil - b.start - pauseDuration);
+}
 export function position(r: Run, now: number) {
+  const effectiveNow = pausedAt(r) ?? now;
   const list = timeline(r);
-  const active = list.find((b) => b.start <= now && now < b.end);
+  const active = list.find((b) => b.start <= effectiveNow && effectiveNow < b.end);
+  const length = active ? blockSeconds(active) * 1000 : 0;
+  const elapsed = active ? blockElapsed(r, active, effectiveNow) : 0;
   return {
     active,
-    next: list.find((b) => b.start > now),
-    remaining: active ? active.end - now : 0,
-    progress: active ? (now - active.start) / (active.end - active.start) : 0,
-    done: now >= list[list.length - 1].end,
+    next: list.find((b) => b.start > effectiveNow),
+    remaining: length - elapsed,
+    progress: length ? elapsed / length : 0,
+    done: effectiveNow >= list[list.length - 1].end,
   };
 }
 export function dateInput(d: Date) {
@@ -193,6 +229,23 @@ function validRoutine(v: unknown, draft = false): boolean {
     )
   );
 }
+function validRun(v: unknown): v is Run {
+  if (!object(v) || !validRoutine(v) || !stamp(v.start)) return false;
+  const pauses = v.pauses;
+  if (pauses === undefined) return true;
+  if (!Array.isArray(pauses)) return false;
+  let nextPause = v.start;
+  let end = v.start + (v.blocks as Block[]).reduce((ms, block) => ms + blockSeconds(block) * 1000, 0);
+  return pauses.every((pause: unknown, index) => {
+    if (!object(pause) || !stamp(pause.at) || pause.at < nextPause || pause.at >= end)
+      return false;
+    if (pause.duration === undefined) return index === pauses.length - 1;
+    if (!stamp(pause.duration) || pause.duration < 0) return false;
+    nextPause = pause.at + pause.duration;
+    end += pause.duration;
+    return stamp(end);
+  });
+}
 export function parseData(raw: string): Data {
   const v = JSON.parse(raw);
   if (!object(v) || v.version !== 1 || !object(v.settings))
@@ -233,19 +286,17 @@ export function parseData(raw: string): Data {
       typeof v.draft.immediate !== "boolean")
   )
     throw Error("draft");
-  if (
-    v.run !== null &&
-    (!object(v.run) || !validRoutine(v.run) || !stamp(v.run.start))
-  )
+  if (v.run !== null && !validRun(v.run))
     throw Error("schedule");
   if (
     !Array.isArray(v.history) ||
     !v.history.every(
       (r) =>
-        validRoutine(r) &&
-        stamp(r.start) &&
+        object(r) &&
         stamp(r.stopped) &&
-        ["completed", "cancelled"].includes(r.status),
+        (r.status === "completed" || r.status === "cancelled") &&
+        validRun(r) &&
+        pausedAt(r) === undefined,
     ) ||
     new Set(v.history.map((r) => r.id)).size !== v.history.length
   )
@@ -265,12 +316,12 @@ export function archive(
   now: number,
 ): Data {
   if (!data.run) return data;
-  const r = data.run;
+  const r = pausedAt(data.run) === undefined ? data.run : toggleRunPause(data.run, now);
   return {
     ...data,
     run: null,
     history: [
-      { ...r, status, stopped: Math.min(now, r.start + totalSeconds(r) * 1000) },
+      { ...r, status, stopped: Math.min(now, scheduleEnd(r)) },
       ...data.history.filter((h) => h.id !== r.id),
     ],
   };

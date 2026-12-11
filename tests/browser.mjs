@@ -223,6 +223,65 @@ test("history can replay an exact timer or start it with an edited duration", as
     await ctx.close();
   }
 });
+test("setup plays a test chime and can repeat the last schedule", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    const at = new Date("2026-12-11T14:00:00+07:00");
+    await p.clock.setFixedTime(at);
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByRole("checkbox", { name: "Suara alarm" }).uncheck();
+    await p.evaluate(() => {
+      window.previewNotes = 0;
+      const createOscillator = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function () {
+        window.previewNotes++;
+        return createOscillator.call(this);
+      };
+    });
+    await p.getByRole("button", { name: "Tes suara", exact: true }).click();
+    await p.getByText("Suara uji diputar.", { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => window.previewNotes), 6);
+    assert.equal(await p.getByRole("checkbox", { name: "Suara alarm" }).isChecked(), false);
+
+    await p.getByLabel("Menit", { exact: true }).fill("0");
+    await p.getByLabel("Detik", { exact: true }).fill("15");
+    await p.getByRole("button", { name: "Mulai timer", exact: true }).click();
+    await p.getByRole("timer").waitFor();
+    await p.clock.setFixedTime(new Date(at.getTime() + 15000));
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByText("Terakhir dipakai", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Pakai lagi", exact: true }).click();
+    await p.getByRole("timer").filter({ hasText: /^00:15$/ }).waitFor();
+  } finally {
+    await ctx.close();
+  }
+});
+test("a paused schedule survives reload, then shifts its end and announces the next session", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    const at = new Date("2026-12-11T14:00:00+07:00");
+    await p.clock.setFixedTime(at);
+    await openTemplate(p, "Balanced Study");
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await p.getByRole("timer").waitFor();
+    await p.clock.setFixedTime(new Date(at.getTime() + 10 * 60000));
+    await p.getByRole("timer").filter({ hasText: /^15:00$/ }).waitFor();
+    await p.getByRole("button", { name: "Jeda", exact: true }).click();
+    await p.clock.setFixedTime(new Date(at.getTime() + 27 * 60000));
+    await p.reload();
+    await p.getByRole("timer").filter({ hasText: /^15:00$/ }).waitFor();
+    await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
+    await p.getByText("Jadwal dijeda", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Lanjutkan", exact: true }).click();
+    await p.getByText("Jadwal selesai pukul 15:17", { exact: true }).waitFor();
+    assert.equal(await p.getByRole("timer").textContent(), "15:00");
+    await p.clock.setFixedTime(new Date(at.getTime() + 42 * 60000));
+    await p.getByRole("status").filter({ hasText: "Study Session 1 selesai · Berikutnya Break" }).waitFor();
+    await p.getByRole("timer").filter({ hasText: /^05:00$/ }).waitFor();
+  } finally {
+    await ctx.close();
+  }
+});
 test("Pomodoro can start directly from the schedule setup on mobile", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {

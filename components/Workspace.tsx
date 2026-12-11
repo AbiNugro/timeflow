@@ -25,13 +25,19 @@ import {
   Trash2,
   RotateCcw,
   Pencil,
+  Pause,
+  Play,
 } from "lucide-react";
 import {
   archive,
   draftOf,
   blockSeconds,
+  blockElapsed,
   duration,
   totalSeconds,
+  pausedAt,
+  scheduleEnd,
+  toggleRunPause,
   timeline,
   position,
   pomodoroPresets,
@@ -40,7 +46,7 @@ import {
   type RecordEntry,
 } from "@/lib/timeflow";
 import { change, snapshot, serverSnapshot, subscribe } from "@/lib/store";
-import { unlock, notify } from "@/lib/audio";
+import { unlock, notify, previewChime } from "@/lib/audio";
 import { Clock } from "./Clock";
 import { Panel } from "./Panel";
 import { Editor } from "./Editor";
@@ -260,34 +266,46 @@ export default function Workspace() {
   }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, menuOpen, backToHistory]);
   useEffect(() => {
     const r = data.run;
-    if (!r) return;
+    if (!r || pausedAt(r) !== undefined) return;
     // Catch a boundary just reached on load, or crossed since the last tick.
-    let prior = Date.now() - 1800,
+    const lastPause = r.pauses?.at(-1);
+    const resumedAt = lastPause?.duration === undefined ? -Infinity : lastPause.at + lastPause.duration;
+    let prior = Math.max(Date.now() - 1800, resumedAt),
       finished = false;
     const tick = () => {
       const now = Date.now(),
         p = position(r, now),
         settings = snapshot().settings;
       if (p.done && !finished) {
+        const current = snapshot().run;
+        if (!current || current.id !== r.id || pausedAt(current) !== undefined) return;
+        const end = scheduleEnd(current);
+        if (now < end) return;
         finished = true;
-        const end = r.start + totalSeconds(r) * 1000;
         if (end > prior)
           void notify(r.id + ":done", settings, settings.finish, "ending");
-        change((d) => (d.run?.id === r.id ? archive(d, "completed", now) : d));
+        change((d) => (
+          d.run?.id === r.id && pausedAt(d.run) === undefined && now >= scheduleEnd(d.run)
+            ? archive(d, "completed", now)
+            : d
+        ));
         message(
           settings.lang === "id" ? "Jadwal selesai." : "Schedule completed.",
         );
       } else if (
         p.active &&
-        p.active.start > prior &&
-        (p.active.index > 0 || settings.startSound)
+        p.active.start > prior
       ) {
-        void notify(
-          r.id + ":" + p.active.index,
-          settings,
-          settings.tone,
-          p.active.index > 0 ? "ending" : "normal",
-        );
+        const index = p.active.index;
+        if (index > 0) {
+          const previous = r.blocks[index - 1].name;
+          message(settings.lang === "id"
+            ? `${previous} selesai · Berikutnya ${p.active.name}`
+            : `${previous} finished · Up next: ${p.active.name}`);
+        }
+        if (index > 0 || settings.startSound) {
+          void notify(r.id + ":" + index, settings, settings.tone, index > 0 ? "ending" : "normal");
+        }
       }
       prior = now;
     };
@@ -303,6 +321,14 @@ export default function Workspace() {
     setHistoryEdit(null);
     open(null);
   };
+  const togglePause = useCallback(() => {
+    const run = snapshot().run;
+    if (!run) return;
+    const pause = pausedAt(run);
+    change((d) => d.run?.id === run.id && pausedAt(d.run) === pause
+      ? { ...d, run: toggleRunPause(d.run, Date.now()) }
+      : d);
+  }, []);
   const cancelRun = () => {
     const run = data.run;
     if (!run) return;
@@ -395,8 +421,8 @@ export default function Workspace() {
   const nFinished = (h: RecordEntry) =>
     timeline(h).filter((b) => b.end <= h.stopped);
   const hidden = focus && idle && s.autoHide && !view;
-  const scheduleEnd =
-    focus && data.run ? data.run.start + totalSeconds(data.run) * 1000 : null;
+  const paused = data.run !== null && pausedAt(data.run) !== undefined;
+  const focusedEnd = focus && data.run && !paused ? scheduleEnd(data.run) : null;
   const draft = data.draft;
   const editor = draft && (
     <Editor
@@ -432,26 +458,23 @@ export default function Workspace() {
     >
       {focus ? (
         <div className="focus-toolbar">
-          {scheduleEnd !== null && (
+          {focusedEnd !== null && (
             <p className="focus-schedule-end">
               {t("Jadwal selesai pukul", "Schedule ends at")}{" "}
-              <time dateTime={new Date(scheduleEnd).toISOString()}>
-                {shortTime(scheduleEnd, s)}
+              <time dateTime={new Date(focusedEnd).toISOString()}>
+                {shortTime(focusedEnd, s)}
               </time>
             </p>
           )}
+          {paused && <p className="focus-schedule-end">{t("Jadwal dijeda", "Schedule paused")}</p>}
           <div className="focus-toolbar-actions">
             {data.run && !s.sound &&
               action(t("Aktifkan suara", "Enable sound"), VolumeX, mute)}
             {data.run && (
-              <button
-                className="icon"
-                aria-label={t("Batalkan jadwal", "Cancel schedule")}
-                title={t("Batalkan jadwal", "Cancel schedule")}
-                onClick={cancelRun}
-              >
-                <Square size={16} />
-              </button>
+              <>
+                {action(paused ? t("Lanjutkan", "Resume") : t("Jeda", "Pause"), paused ? Play : Pause, togglePause)}
+                {action(t("Batalkan jadwal", "Cancel schedule"), Square, cancelRun)}
+              </>
             )}
             <button
               className="icon"
@@ -562,6 +585,9 @@ export default function Workspace() {
                 start={start}
                 sound={s.sound}
                 toggleSound={mute}
+                testSound={() => previewChime(snapshot().settings)}
+                recent={data.history[0]}
+                replay={(routine) => start(routine, { consumeDraft: false })}
                 prepareCustom={() => prepareDraft()}
                 custom={editor}
               />
@@ -580,6 +606,7 @@ export default function Workspace() {
             focused={focus}
             edit={() => (data.run ? edit() : open("setup"))}
             cancel={cancelRun}
+            togglePause={togglePause}
             actionRef={clockAction}
           />
         )}
@@ -722,7 +749,7 @@ export default function Workspace() {
                       <p key={b.index}>
                         {b.name} · {shortTime(b.start, s)} · {duration(blockSeconds(b))} ·{" "}
                         {duration(Math.round(
-                          Math.max(0, Math.min(h.stopped, b.end) - b.start) / 1000,
+                          blockElapsed(h, b, h.stopped) / 1000,
                         ))}{" "}
                         {t("berlalu", "elapsed")}
                       </p>

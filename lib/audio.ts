@@ -43,6 +43,13 @@ export function chime(s: Settings, tone = s.tone, level: ChimeLevel = "normal") 
     });
   }
 }
+export async function previewChime(s: Settings) {
+  if (!s.volume || s.tone === "Silent") return "silent";
+  await unlock();
+  if (ctx?.state !== "running") return "unavailable";
+  chime(s, s.tone, "ending");
+  return "played";
+}
 export async function notify(
   id: string,
   s: Settings,

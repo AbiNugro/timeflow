@@ -7,6 +7,7 @@ import {
   blockSeconds,
   duration,
   shortTime,
+  pausedAt,
   type Settings,
   type Run,
 } from "@/lib/timeflow";
@@ -16,6 +17,7 @@ export function Clock({
   focused,
   edit,
   cancel,
+  togglePause,
   actionRef,
 }: {
   s: Settings;
@@ -23,6 +25,7 @@ export function Clock({
   focused: boolean;
   edit: () => void;
   cancel: () => void;
+  togglePause: () => void;
   actionRef: Ref<HTMLButtonElement>;
 }) {
   const now = useClockTime();
@@ -39,6 +42,7 @@ export function Clock({
   const get = (p: string) => parts.find((x) => x.type === p)?.value;
   const pos = run && now !== null ? position(run, now) : null,
     a = pos?.active;
+  const paused = run !== null && pausedAt(run) !== undefined;
   const remainingSeconds = Math.ceil((pos?.remaining ?? 0) / 1000);
   const hours = Math.floor(remainingSeconds / 3600);
   const minutes = Math.floor(remainingSeconds / 60) % 60;
@@ -47,7 +51,8 @@ export function Clock({
   const countdown = `${hours ? `${hours}:` : ""}${countdownMinutes}:${seconds}`;
   const countdownLabel = a && (
     <p className="session-countdown">
-      <span role="timer">{countdown}</span> {id ? "tersisa" : "remaining"}
+      <span role="timer">{countdown}</span>{" "}
+      {paused ? (id ? "dijeda" : "paused") : (id ? "tersisa" : "remaining")}
     </p>
   );
   const percent =
@@ -115,7 +120,7 @@ export function Clock({
               {!focused && countdownLabel}
             </div>
           ) : null}
-          {run && s.upcoming && pos?.next && (
+          {run && !paused && s.upcoming && pos?.next && (
             <p className="next-session">
               {id ? "Berikutnya" : "Up next"} · {pos.next.name} ·{" "}
               {shortTime(pos.next.start, s)} · {duration(blockSeconds(pos.next))}
@@ -135,6 +140,11 @@ export function Clock({
           </div>
         )}
         <div className="clock-actions">
+          {a && (
+            <button className="secondary" onClick={togglePause}>
+              {paused ? (id ? "Lanjutkan" : "Resume") : (id ? "Jeda" : "Pause")}
+            </button>
+          )}
           <button ref={actionRef} className={run ? "text-btn" : "primary"} onClick={edit}>
             {!run && <Plus size={16} />}
             {run

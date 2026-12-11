@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { chime, unlock } from "@/lib/audio";
+import { previewChime, unlock } from "@/lib/audio";
 import {
   defaults,
   initial,
@@ -154,10 +154,7 @@ export function Preferences({ data, ask, message, install }: Props) {
             {select("finish", t("Dering selesai", "Completion chime"), tones)}
             <button
               className="secondary"
-              onClick={() => {
-                unlock();
-                setTimeout(() => chime(s), 70);
-              }}
+              onClick={() => void previewChime(s)}
             >
               {t("Pratinjau suara", "Preview sound")}
             </button>
