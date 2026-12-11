@@ -18,6 +18,8 @@ import {
   Keyboard,
   Menu,
   ArrowLeft,
+  Square,
+  X,
   Plus,
   Copy,
   Trash2,
@@ -61,9 +63,22 @@ export default function Workspace() {
       label?: string;
     } | null>(null);
   const isScheduleView = view === "setup" || view === "schedule";
+  const menuOpen = view === "menu";
   const scheduleHeading = useRef<HTMLHeadingElement>(null);
   const clockAction = useRef<HTMLButtonElement>(null);
   const wasScheduleView = useRef(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuClose = useRef<HTMLButtonElement>(null);
+  const menuWasOpen = useRef(false);
+  useEffect(() => {
+    if (view === "menu") {
+      menuClose.current?.focus();
+      menuWasOpen.current = true;
+    } else if (view === null && menuWasOpen.current) {
+      menuTrigger.current?.focus();
+      menuWasOpen.current = false;
+    }
+  }, [view]);
   useEffect(() => {
     if (isScheduleView) scheduleHeading.current?.focus();
     else if (wasScheduleView.current) clockAction.current?.focus();
@@ -183,7 +198,7 @@ export default function Workspace() {
   }, [focus, data.run, s.awake]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isScheduleView && !confirm) {
+      if (e.key === "Escape" && (isScheduleView || menuOpen) && !confirm) {
         e.preventDefault();
         open(null);
         return;
@@ -223,7 +238,7 @@ export default function Workspace() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView]);
+  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, menuOpen]);
   useEffect(() => {
     const r = data.run;
     if (!r) return;
@@ -339,8 +354,6 @@ export default function Workspace() {
   const title =
     view === "setup"
       ? t("Buat jadwal", "Create schedule")
-      : view === "menu"
-      ? "Menu"
       : view === "schedule"
       ? t("Editor jadwal", "Schedule editor")
       : view === "library"
@@ -398,14 +411,26 @@ export default function Workspace() {
               </time>
             </p>
           )}
-          <button
-            className="exit-focus icon"
-            aria-label={t("Keluar layar penuh", "Exit fullscreen")}
-            title={t("Keluar layar penuh", "Exit fullscreen")}
-            onClick={() => void toggleFull()}
-          >
-            <Minimize size={16} />
-          </button>
+          <div className="focus-toolbar-actions">
+            {data.run && (
+              <button
+                className="icon"
+                aria-label={t("Batalkan jadwal", "Cancel schedule")}
+                title={t("Batalkan jadwal", "Cancel schedule")}
+                onClick={cancelRun}
+              >
+                <Square size={16} />
+              </button>
+            )}
+            <button
+              className="icon"
+              aria-label={t("Keluar layar penuh", "Exit fullscreen")}
+              title={t("Keluar layar penuh", "Exit fullscreen")}
+              onClick={() => void toggleFull()}
+            >
+              <Minimize size={16} />
+            </button>
+          </div>
         </div>
       ) : (
         <header className="topbar">
@@ -421,8 +446,59 @@ export default function Workspace() {
               <Mark />
               timeflow<span>.</span>
             </a>
-            {!isScheduleView && action("Menu", Menu, () => open("menu"))}
+            {!isScheduleView && (
+              <button
+                ref={menuTrigger}
+                type="button"
+                className="icon"
+                aria-label="Menu"
+                aria-expanded={menuOpen}
+                aria-controls="side-menu"
+                onClick={() => open(menuOpen ? null : "menu")}
+              >
+                <Menu size={18} />
+              </button>
+            )}
           </div>
+          <nav
+            className="side-menu"
+            id="side-menu"
+            aria-labelledby="side-menu-title"
+            hidden={!menuOpen}
+          >
+            <div className="side-menu-head">
+              <h2 id="side-menu-title">Menu</h2>
+              <button
+                ref={menuClose}
+                className="icon"
+                aria-label={t("Tutup menu", "Close menu")}
+                onClick={close}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="menu-actions">
+              {([
+                [Maximize, t("Mode fokus", "Focus mode"), () => {
+                  close();
+                  void toggleFull();
+                }],
+                [Library, t("Pustaka template", "Template library"), () => open("library")],
+                [History, t("Riwayat", "History"), () => open("history")],
+                [s.sound ? Volume2 : VolumeX, s.sound ? t("Matikan suara", "Mute") : t("Aktifkan suara", "Enable sound"), () => {
+                  mute();
+                  close();
+                }],
+                [SlidersHorizontal, t("Pengaturan", "Settings"), () => open("settings")],
+                [Keyboard, t("Pintasan keyboard", "Keyboard shortcuts"), () => open("help")],
+              ] as const).map(([Icon, label, fn]) => (
+                <button key={label} className="text-btn" onClick={fn}>
+                  <Icon size={17} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </nav>
         </header>
       )}
       <div className="shell body-shell">
@@ -445,40 +521,18 @@ export default function Workspace() {
             run={data.run}
             focused={focus}
             edit={() => (data.run ? edit() : open("setup"))}
+            cancel={cancelRun}
             actionRef={clockAction}
           />
         )}
       </div>
-      {view && !isScheduleView && (
+      {view && !menuOpen && !isScheduleView && (
         <Panel
           key={view}
           title={title}
           close={close}
           closeLabel={t("Tutup", "Close")}
         >
-          {view === "menu" && (
-            <div className="menu-actions">
-              {([
-                [Maximize, t("Mode fokus", "Focus mode"), () => {
-                  close();
-                  void toggleFull();
-                }],
-                [Library, t("Pustaka template", "Template library"), () => open("library")],
-                [History, t("Riwayat", "History"), () => open("history")],
-                [s.sound ? Volume2 : VolumeX, s.sound ? t("Matikan suara", "Mute") : t("Aktifkan suara", "Enable sound"), () => {
-                  mute();
-                  close();
-                }],
-                [SlidersHorizontal, t("Pengaturan", "Settings"), () => open("settings")],
-                [Keyboard, t("Pintasan keyboard", "Keyboard shortcuts"), () => open("help")],
-              ] as const).map(([Icon, label, fn]) => (
-                <button key={label} className="text-btn" onClick={fn}>
-                  <Icon size={17} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
           {view === "library" && (
             <div className="form-stack">
               <button

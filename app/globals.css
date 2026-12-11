@@ -81,6 +81,7 @@ a {
   flex-direction: column;
   background: var(--bg);
   filter: brightness(var(--brightness, 1));
+  overflow-x: clip;
 }
 .theme-gray {
   --bg: #191a19;
@@ -92,11 +93,14 @@ a {
   margin-inline: auto;
 }
 .topbar {
+  --topbar-height: 68px;
   border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 2;
 }
 .bar-inner {
   justify-content: space-between;
-  height: 68px;
+  height: var(--topbar-height);
   display: flex;
   align-items: center;
   gap: 52px;
@@ -193,6 +197,10 @@ a {
 .clock-actions {
   grid-row: 4;
   margin-top: 25px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 .clock-actions .primary {
   min-width: 9rem;
@@ -201,6 +209,9 @@ a {
 .clock-actions .text-btn {
   min-height: 44px;
   color: var(--muted);
+}
+.clock-actions .danger {
+  color: #ffaaa6;
 }
 .primary,
 .secondary {
@@ -363,15 +374,16 @@ kbd {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.exit-focus {
+.focus-toolbar-actions {
+  display: flex;
   flex-shrink: 0;
   margin-inline-start: auto;
 }
-.inactive .exit-focus {
+.inactive .focus-toolbar-actions .icon {
   opacity: 0;
   pointer-events: none;
 }
-.inactive .exit-focus:focus-visible {
+.inactive .focus-toolbar-actions .icon:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
@@ -522,6 +534,39 @@ html:has(.schedule-page),
 }
 .pomodoro-form button {
   min-height: 44px;
+}
+.side-menu {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  width: min(18rem, 80vw);
+  height: calc(100dvh - var(--topbar-height) - 1px - env(safe-area-inset-top));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--line);
+  padding: 12px max(12px, env(safe-area-inset-right)) 16px 12px;
+  background: var(--surface);
+  animation: show-side-menu 160ms ease-out;
+}
+@keyframes show-side-menu {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.reduced .side-menu {
+  animation: none;
+}
+.side-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-left: 8px;
+}
+.side-menu-head h2 {
+  font-size: 16px;
+  font-weight: 570;
 }
 .menu-actions {
   display: grid;
@@ -712,8 +757,11 @@ details {
   }
   .bar-inner {
     height: auto;
-    min-height: 62px;
+    min-height: calc(var(--topbar-height) + env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
+  }
+  .topbar {
+    --topbar-height: 62px;
   }
   .brand {
     font-size: 24px;
@@ -754,6 +802,9 @@ details {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .side-menu {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

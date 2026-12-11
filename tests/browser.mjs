@@ -101,6 +101,51 @@ test("layout remains in viewport and focus controls work", async () => {
     await ctx.close();
   }
 });
+test("the hamburger opens a right-side menu without a dialog", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    const trigger = p.getByRole("button", { name: "Menu", exact: true });
+    await trigger.click();
+    const drawer = p.getByRole("navigation", { name: "Menu", exact: true });
+    await drawer.waitFor();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+    assert.equal(await p.getByRole("dialog").count(), 0);
+    await p.waitForFunction(() => {
+      const bounds = document.getElementById("side-menu").getBoundingClientRect();
+      return bounds.left > 0 && bounds.top > 0 &&
+        Math.abs(bounds.right - innerWidth) < 1 &&
+        Math.abs(bounds.bottom - innerHeight) < 2;
+    });
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+    await p.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    assert.ok(await trigger.evaluate((button) => button === document.activeElement));
+  } finally {
+    await ctx.close();
+  }
+});
+test("the running schedule can be cancelled from the clock and focus mode", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByRole("button", { name: "Mulai timer", exact: true }).click();
+    const cancel = p.getByRole("button", { name: "Batalkan jadwal", exact: true });
+    await cancel.click();
+    await p.getByRole("dialog").getByRole("button", { name: "Batal", exact: true }).last().click();
+    await p.locator(".clock.countdown").waitFor();
+    await p.keyboard.press("f");
+    await p.waitForSelector(".workspace.focused");
+    await cancel.click();
+    await p.getByRole("button", { name: "Ya, batalkan jadwal", exact: true }).click();
+    await cancel.waitFor({ state: "hidden" });
+    const data = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")));
+    assert.equal(data.run, null);
+    assert.equal(data.history[0].status, "cancelled");
+  } finally {
+    await ctx.close();
+  }
+});
 test("quick timer counts down seconds from the main clock", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
@@ -452,12 +497,13 @@ test("schedule editing is inline and cancellation requires confirmation", async 
     }
   }
 });
-test("focus mode centers the clock and session, with progress at the bottom", async () => {
+test("focus mode shows the current time and centers it above the active session", async () => {
   const { ctx, p } = await visit();
   try {
+    await p.clock.setFixedTime(new Date("2026-12-11T14:30:12+07:00"));
     await openTemplate(p, "Balanced Study");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
-    await p.locator(".session h2").waitFor();
+    await p.getByRole("heading", { name: "25:00", exact: true }).waitFor();
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
@@ -467,6 +513,7 @@ test("focus mode centers the clock and session, with progress at the bottom", as
       await p.setViewportSize({ width, height });
       await p.keyboard.press("f");
       await p.waitForSelector(".workspace.focused");
+      await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
       await p.evaluate(() => document.fonts.ready);
       const layout = await p.evaluate(() => {
         const box = (selector) =>
@@ -493,6 +540,7 @@ test("focus mode centers the clock and session, with progress at the bottom", as
       );
       await p.keyboard.press("f");
       await p.waitForSelector(".workspace:not(.focused)");
+      await p.getByRole("heading", { name: "25:00", exact: true }).waitFor();
     }
   } finally {
     await ctx.close();
