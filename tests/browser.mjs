@@ -34,6 +34,12 @@ async function visit(size = { width: 1365, height: 840 }) {
 test("layout remains in viewport and focus controls work", async () => {
   const { ctx, p } = await visit();
   try {
+    await p.clock.install({ time: new Date("2026-12-11T12:34:50+07:00") });
+    await p.clock.pauseAt(new Date("2026-12-11T12:34:56.500+07:00"));
+    await p.getByRole("heading", { name: "12:34:56" }).waitFor();
+    await p.clock.runFor(1000);
+    await p.getByRole("heading", { name: "12:34:57" }).waitFor();
+    await p.clock.resume();
     for (const [name, width, height] of [
       ["desktop", 1365, 840],
       ["tablet", 768, 1024],
@@ -245,6 +251,10 @@ test("editing uses centered popups and cancellation requires confirmation", asyn
       await p.clock.runFor(1200);
       await p.waitForFunction(
         () => document.querySelector(".metric strong")?.textContent === "50%",
+      );
+      assert.match(
+        await p.locator(".session-countdown").textContent(),
+        /^12:(28|29|30)$/,
       );
       await p
         .getByRole("button", { name: "Batalkan jadwal", exact: true })

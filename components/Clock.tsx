@@ -42,17 +42,25 @@ export function Clock({
     };
   }, []);
   const id = s.lang === "id",
-    dt = now ? new Date(now) : null,
+    dt = now === null ? null : new Date(now),
     parts = dt
       ? new Intl.DateTimeFormat(s.lang, {
           hour: "2-digit",
           minute: "2-digit",
+          second: "2-digit",
           hourCycle: s.hour12 ? "h12" : "h23",
         }).formatToParts(dt)
       : [];
   const get = (p: string) => parts.find((x) => x.type === p)?.value;
-  const pos = run && now ? position(run, now) : null,
+  const pos = run && now !== null ? position(run, now) : null,
     a = pos?.active;
+  const remainingSeconds = Math.ceil((pos?.remaining ?? 0) / 1000);
+  const hours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor(remainingSeconds / 60) % 60;
+  const seconds = String(remainingSeconds % 60).padStart(2, "0");
+  const remaining = hours
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    : `${minutes}:${seconds}`;
   const percent =
     now === null
       ? null
@@ -100,11 +108,19 @@ export function Clock({
           <h1
             className={`clock clock-${s.size} font-${s.font}`}
             aria-live="off"
-            aria-label={now === null ? undefined : shortTime(now, s)}
+            aria-label={
+              dt
+                ? parts.map(({ value }) => value).join("").replaceAll(".", ":")
+                : undefined
+            }
           >
             {get("hour") ?? "––"}
             <span className="colon">:</span>
             {get("minute") ?? "––"}
+            <span className="clock-seconds">
+              <span className="colon">:</span>
+              {get("second") ?? "––"}
+            </span>
             {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
           {s.percentage && (
@@ -146,8 +162,8 @@ export function Clock({
               <h2>{a.name}</h2>
               <p>
                 {shortTime(a.start, s)} – {shortTime(a.end, s)} ·{" "}
-                {Math.ceil(pos.remaining / 60000)}{" "}
-                {id ? "menit tersisa" : "min left"}
+                <span className="session-countdown">{remaining}</span>{" "}
+                {id ? "tersisa" : "left"}
               </p>
               {s.progress && <progress max={1} value={pos.progress} />}
             </div>

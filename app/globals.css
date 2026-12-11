@@ -240,6 +240,13 @@ nav button:hover,
   top: -0.045em;
   margin: 0 0.015em;
 }
+.clock-seconds {
+  font-size: 0.48em;
+  color: var(--muted);
+}
+.session-countdown {
+  font-variant-numeric: tabular-nums;
+}
 .metric {
   display: flex;
   justify-content: space-between;
