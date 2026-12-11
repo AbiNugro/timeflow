@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { useClockTime } from "@/lib/use-clock-time";
 import { PomodoroForm } from "./PomodoroForm";
+import { DurationFields } from "./DurationFields";
 import {
   defaultActivity,
   blockSeconds,
@@ -120,39 +121,7 @@ export function Editor({
               onChange={(e) => block(i, { name: e.target.value })}
             />
           </label>
-          <div className="field-row">
-            <label>
-              {t("Durasi (menit)", "Duration (minutes)")}
-              <input
-                type="number"
-                min={b.seconds === undefined ? 1 : 0}
-                max={1440}
-                value={b.minutes || ""}
-                onChange={(e) =>
-                  block(i, {
-                    minutes: Math.max(
-                      0,
-                      Math.min(1440, Math.trunc(Number(e.target.value) || 0)),
-                    ),
-                  })
-                }
-              />
-            </label>
-            {b.seconds !== undefined && (
-              <label>
-                {t("Detik", "Seconds")}
-                <input
-                  type="number"
-                  min={0}
-                  max={59}
-                  value={b.seconds}
-                  onChange={(e) => block(i, {
-                    seconds: Math.max(0, Math.min(59, Math.trunc(Number(e.target.value) || 0))),
-                  })}
-                />
-              </label>
-            )}
-          </div>
+          <DurationFields block={b} id={id} onChange={(value) => block(i, value)} />
           <details className="editor-extra activity-options">
             <summary>{t("Opsi aktivitas", "Activity options")}</summary>
               <label>

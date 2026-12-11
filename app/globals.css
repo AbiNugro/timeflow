@@ -727,9 +727,42 @@ details {
 .history-entry summary {
   cursor: pointer;
 }
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .history-entry button {
   min-height: 44px;
   white-space: nowrap;
+}
+.history-actions .text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+}
+.history-duration-editor h2 {
+  font-size: 18px;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.history-duration-editor fieldset {
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.history-duration-editor legend {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .history-entry {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .history-entry details {
+    padding-top: 0;
+  }
 }
 .stats {
   display: grid;

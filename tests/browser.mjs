@@ -151,7 +151,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
     await ctx.close();
   }
 });
-test("quick timer counts down seconds and can replay from history", async () => {
+test("history can replay an exact timer or start it with an edited duration", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     assert.deepEqual(await p.getByRole("button").allTextContents(), ["Mode fokus", "", "Buat jadwal"]);
@@ -196,6 +196,29 @@ test("quick timer counts down seconds and can replay from history", async () => 
     await confirmation.getByRole("button", { name: "Batal", exact: true }).last().click();
     const currentId = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).run.id);
     assert.equal(currentId, replay.run.id);
+
+    const editDuration = p.getByRole("button", { name: "Edit durasi Timer", exact: true });
+    await editDuration.click();
+    await p.getByRole("heading", { name: "Edit durasi", exact: true }).waitFor();
+    const minutes = p.getByRole("spinbutton", { name: "Durasi (menit)" });
+    const seconds = p.getByRole("spinbutton", { name: "Detik" });
+    assert.equal(await minutes.inputValue(), "1");
+    assert.equal(await seconds.inputValue(), "33");
+    await seconds.fill("10");
+    await p.getByRole("button", { name: "Kembali ke riwayat" }).click();
+    await editDuration.click();
+    assert.equal(await seconds.inputValue(), "33");
+
+    await minutes.fill("0");
+    await seconds.fill("42");
+    await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
+    await confirmation.getByRole("button", { name: "Lanjutkan" }).click();
+    await p.getByRole("timer").filter({ hasText: /^00:42$/ }).waitFor();
+    const updated = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")));
+    assert.notEqual(updated.run.id, currentId);
+    assert.deepEqual(updated.run.blocks, [{ ...run.blocks[0], minutes: 0, seconds: 42 }]);
+    assert.deepEqual(updated.history.find(({ id }) => id === history[0].id), history[0]);
+    assert.equal(updated.draft.name, "Draf lain");
   } finally {
     await ctx.close();
   }

@@ -24,6 +24,7 @@ import {
   Copy,
   Trash2,
   RotateCcw,
+  Pencil,
 } from "lucide-react";
 import {
   archive,
@@ -43,10 +44,11 @@ import { unlock, notify } from "@/lib/audio";
 import { Clock } from "./Clock";
 import { Panel } from "./Panel";
 import { Editor } from "./Editor";
+import { HistoryDurationEditor } from "./HistoryDurationEditor";
 import { ScheduleSetup } from "./ScheduleSetup";
 import { Preferences } from "./Preferences";
 import { Mark } from "./Artwork";
-type View = "setup" | "menu" | "schedule" | "settings" | "history" | "library" | "help" | null;
+type View = "setup" | "menu" | "schedule" | "settings" | "history" | "history-edit" | "library" | "help" | null;
 type Prompt = Event & { prompt: () => Promise<void> };
 export default function Workspace() {
   const data = useSyncExternalStore(subscribe, snapshot, serverSnapshot),
@@ -57,12 +59,13 @@ export default function Workspace() {
     [focus, setFocus] = useState(false),
     [idle, setIdle] = useState(false),
     [msg, message] = useState(""),
+    [historyEdit, setHistoryEdit] = useState<RecordEntry | null>(null),
     [confirm, askState] = useState<{
       text: string;
       yes: () => void;
       label?: string;
     } | null>(null);
-  const isScheduleView = view === "setup" || view === "schedule";
+  const isScheduleView = view === "setup" || view === "schedule" || view === "history-edit";
   const menuOpen = view === "menu";
   const scheduleHeading = useRef<HTMLHeadingElement>(null);
   const clockAction = useRef<HTMLButtonElement>(null);
@@ -87,6 +90,10 @@ export default function Workspace() {
   const installEvent = useRef<Prompt | null>(null);
   const ask = (text: string, yes: () => void, label?: string) =>
     askState({ text, yes, label });
+  const backToHistory = useCallback(() => {
+    setHistoryEdit(null);
+    open("history");
+  }, []);
   const prepareDraft = useCallback((r?: Routine) => {
     change((d) => ({
       ...d,
@@ -211,7 +218,8 @@ export default function Workspace() {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && (isScheduleView || menuOpen) && !confirm) {
         e.preventDefault();
-        open(null);
+        if (view === "history-edit") backToHistory();
+        else open(null);
         return;
       }
       if (
@@ -249,7 +257,7 @@ export default function Workspace() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, menuOpen]);
+  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, menuOpen, backToHistory]);
   useEffect(() => {
     const r = data.run;
     if (!r) return;
@@ -291,7 +299,10 @@ export default function Workspace() {
       document.removeEventListener("visibilitychange", tick);
     };
   }, [data.run]);
-  const close = () => open(null);
+  const close = () => {
+    setHistoryEdit(null);
+    open(null);
+  };
   const cancelRun = () => {
     const run = data.run;
     if (!run) return;
@@ -372,6 +383,8 @@ export default function Workspace() {
       ? t("Buat jadwal", "Create schedule")
       : view === "schedule"
       ? t("Editor jadwal", "Schedule editor")
+      : view === "history-edit"
+      ? t("Edit durasi", "Edit duration")
       : view === "library"
         ? t("Pustaka template", "Template library")
         : view === "settings"
@@ -531,9 +544,14 @@ export default function Workspace() {
       <div className="shell body-shell">
         {isScheduleView ? (
           <section className="schedule-page" aria-labelledby="schedule-page-title">
-            <button className="text-btn schedule-back" onClick={close}>
+            <button
+              className="text-btn schedule-back"
+              onClick={view === "history-edit" ? backToHistory : close}
+            >
               <ArrowLeft size={16} />
-              {t("Kembali ke jam", "Back to clock")}
+              {view === "history-edit"
+                ? t("Kembali ke riwayat", "Back to history")
+                : t("Kembali ke jam", "Back to clock")}
             </button>
             <h1 id="schedule-page-title" ref={scheduleHeading} tabIndex={-1}>
               {title}
@@ -546,6 +564,12 @@ export default function Workspace() {
                 toggleSound={mute}
                 prepareCustom={() => prepareDraft()}
                 custom={editor}
+              />
+            ) : view === "history-edit" && historyEdit ? (
+              <HistoryDurationEditor
+                routine={historyEdit}
+                settings={s}
+                start={(routine) => start(routine, { consumeDraft: false })}
               />
             ) : editor}
           </section>
@@ -704,15 +728,29 @@ export default function Workspace() {
                       </p>
                     ))}
                   </details>
-                  <button
-                    type="button"
-                    className="secondary"
-                    aria-label={t("Pakai lagi ", "Use again ") + h.name}
-                    onClick={() => start(h, { consumeDraft: false })}
-                  >
-                    <RotateCcw size={14} />
-                    {t("Pakai lagi", "Use again")}
-                  </button>
+                  <div className="history-actions">
+                    <button
+                      type="button"
+                      className="text-btn"
+                      aria-label={t("Edit durasi ", "Edit duration ") + h.name}
+                      onClick={() => {
+                        setHistoryEdit(h);
+                        open("history-edit");
+                      }}
+                    >
+                      <Pencil size={14} />
+                      {t("Edit durasi", "Edit duration")}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-label={t("Pakai lagi ", "Use again ") + h.name}
+                      onClick={() => start(h, { consumeDraft: false })}
+                    >
+                      <RotateCcw size={14} />
+                      {t("Pakai lagi", "Use again")}
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
