@@ -708,9 +708,28 @@ html:has(.schedule-page),
   color: var(--mint);
 }
 .library-entry,
+.history-entry,
 details {
   border-top: 1px solid var(--line);
   padding-top: 14px;
+}
+.history-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.history-entry details {
+  border: 0;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.history-entry summary {
+  cursor: pointer;
+}
+.history-entry button {
+  min-height: 44px;
+  white-space: nowrap;
 }
 .stats {
   display: grid;

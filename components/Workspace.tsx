@@ -23,6 +23,7 @@ import {
   Plus,
   Copy,
   Trash2,
+  RotateCcw,
 } from "lucide-react";
 import {
   archive,
@@ -35,7 +36,6 @@ import {
   pomodoroPresets,
   shortTime,
   type Routine,
-  type Draft,
   type RecordEntry,
 } from "@/lib/timeflow";
 import { change, snapshot, serverSnapshot, subscribe } from "@/lib/store";
@@ -306,15 +306,20 @@ export default function Workspace() {
       t("Ya, batalkan jadwal", "Yes, cancel schedule"),
     );
   };
-  const start = (d: Draft) => {
+  const start = (routine: Routine, { consumeDraft = true } = {}) => {
     const go = () => {
       if (snapshot().settings.sound) void unlock();
-      const start = Date.now(),
-        r = { id: crypto.randomUUID(), name: d.name, blocks: d.blocks, start };
+      const start = Date.now();
+      const r = {
+        id: crypto.randomUUID(),
+        name: routine.name,
+        blocks: routine.blocks,
+        start,
+      };
       change((v) => ({
         ...archive(v, "cancelled", start),
         run: r,
-        draft: null,
+        draft: consumeDraft ? null : v.draft,
       }));
       if (s.startSound) void notify(r.id + ":0", s, s.tone);
       close();
@@ -677,27 +682,38 @@ export default function Workspace() {
                 </p>
               )}
               {data.history.map((h) => (
-                <details key={h.id}>
-                  <summary>
-                    {h.name} · {new Date(h.start).toLocaleDateString(s.lang)}
-                  </summary>
-                  <p>
-                    {h.status === "completed"
-                      ? t("Selesai", "Completed")
-                      : t("Diakhiri", "Ended")}{" "}
-                    · {nFinished(h).length}/{h.blocks.length}{" "}
-                    {t("sesi selesai", "sessions completed")}
-                  </p>
-                  {timeline(h).map((b) => (
-                    <p key={b.index}>
-                      {b.name} · {shortTime(b.start, s)} · {duration(blockSeconds(b))} ·{" "}
-                      {duration(Math.round(
-                        Math.max(0, Math.min(h.stopped, b.end) - b.start) / 1000,
-                      ))}{" "}
-                      {t("berlalu", "elapsed")}
+                <article className="history-entry" key={h.id}>
+                  <details>
+                    <summary>
+                      {h.name} · {new Date(h.start).toLocaleDateString(s.lang)}
+                    </summary>
+                    <p>
+                      {h.status === "completed"
+                        ? t("Selesai", "Completed")
+                        : t("Diakhiri", "Ended")}{" "}
+                      · {nFinished(h).length}/{h.blocks.length}{" "}
+                      {t("sesi selesai", "sessions completed")}
                     </p>
-                  ))}
-                </details>
+                    {timeline(h).map((b) => (
+                      <p key={b.index}>
+                        {b.name} · {shortTime(b.start, s)} · {duration(blockSeconds(b))} ·{" "}
+                        {duration(Math.round(
+                          Math.max(0, Math.min(h.stopped, b.end) - b.start) / 1000,
+                        ))}{" "}
+                        {t("berlalu", "elapsed")}
+                      </p>
+                    ))}
+                  </details>
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={t("Pakai lagi ", "Use again ") + h.name}
+                    onClick={() => start(h, { consumeDraft: false })}
+                  >
+                    <RotateCcw size={14} />
+                    {t("Pakai lagi", "Use again")}
+                  </button>
+                </article>
               ))}
             </div>
           )}

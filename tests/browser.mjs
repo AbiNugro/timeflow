@@ -151,7 +151,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
     await ctx.close();
   }
 });
-test("quick timer counts down seconds below the main clock", async () => {
+test("quick timer counts down seconds and can replay from history", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     assert.deepEqual(await p.getByRole("button").allTextContents(), ["Mode fokus", "", "Buat jadwal"]);
@@ -173,6 +173,29 @@ test("quick timer counts down seconds below the main clock", async () => {
     const history = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).history);
     assert.equal(history[0].status, "completed");
     assert.equal(history[0].stopped - run.start, 93000);
+    const restart = new Date(history[0].stopped + 60000);
+    await p.clock.setFixedTime(restart);
+    await openScheduleEditor(p);
+    await p.getByLabel("Nama jadwal", { exact: true }).fill("Draf lain");
+    await p.getByRole("button", { name: "Kembali ke jam", exact: true }).click();
+    await menuItem(p, "Riwayat");
+    await p.getByRole("button", { name: "Pakai lagi Timer", exact: true }).click();
+    await p.getByRole("dialog").waitFor({ state: "hidden" });
+    await p.getByRole("timer").filter({ hasText: /^01:33$/ }).waitFor();
+    const replay = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")));
+    assert.equal(replay.run.start, restart.getTime());
+    assert.notEqual(replay.run.id, run.id);
+    assert.deepEqual(replay.run.blocks, run.blocks);
+    assert.deepEqual(replay.history, history);
+    assert.equal(replay.draft.name, "Draf lain");
+
+    await menuItem(p, "Riwayat");
+    await p.getByRole("button", { name: "Pakai lagi Timer", exact: true }).click();
+    const confirmation = p.getByRole("dialog", { name: "Konfirmasi" });
+    await confirmation.getByText("Ganti jadwal yang sedang berjalan?").waitFor();
+    await confirmation.getByRole("button", { name: "Batal", exact: true }).last().click();
+    const currentId = await p.evaluate(() => JSON.parse(localStorage.getItem("timeflow:workspace")).run.id);
+    assert.equal(currentId, replay.run.id);
   } finally {
     await ctx.close();
   }
