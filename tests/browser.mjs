@@ -714,7 +714,7 @@ test("prayer times use the selected city's time zone and remain available offlin
   const row = { subuh: "04:49", dzuhur: "12:24", ashar: "15:50", maghrib: "18:34", isya: "19:49" };
   const morning = { ...row, subuh: "04:50" };
   try {
-    await p.clock.setFixedTime(new Date("2026-12-31T21:00:00+07:00"));
+    await p.clock.setFixedTime(new Date("2026-12-31T13:25:00+07:00"));
     await ctx.route(`${api}/kabkota/all`, (route) => route.fulfill({
       json: { status: true, data: [{ id: city, lokasi: "KOTA AMBON" }] },
     }));
@@ -733,8 +733,13 @@ test("prayer times use the selected city's time zone and remain available offlin
     await p.getByRole("combobox", { name: "Kota atau kabupaten" }).selectOption(city);
     await p.getByRole("heading", { name: "Kamis, 31 Desember 2026 · WIT" }).waitFor();
     assert.equal(await p.locator(".prayer-day dt").count(), 5);
-    await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit lagi", { exact: true }).waitFor();
+    await p.getByText("Asar 15:50 WIT · 25 menit lagi", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Tutup", exact: true }).click();
+    const clockPrayer = p.locator(".clock-face .prayer-upcoming");
+    await clockPrayer.filter({ hasText: /^Asar · 25 menit lagi$/ }).waitFor();
+    await p.clock.setFixedTime(new Date("2026-12-31T13:50:00+07:00"));
+    await clockPrayer.filter({ hasText: /^Magrib · 2 jam 44 menit lagi$/ }).waitFor();
+    await p.clock.setFixedTime(new Date("2026-12-31T21:00:00+07:00"));
     await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
     await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit lagi", { exact: true }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T22:05:00+07:00"));

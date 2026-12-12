@@ -1,7 +1,7 @@
 import { CalendarDays, Plus, Activity } from "lucide-react";
 import type { Ref } from "react";
 import { useClockTime } from "@/lib/use-clock-time";
-import { FocusPrayer } from "./PrayerSchedule";
+import { ClockPrayer } from "./PrayerSchedule";
 import {
   dayProgress,
   position,
@@ -106,11 +106,11 @@ export function Clock({
             </span>
             {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
-          {focused && (a || s.prayerCity) && (
-            <div className="focus-session">
-              {a && <h2>{a.name}</h2>}
-              {countdownLabel}
-              {s.prayerCity && <FocusPrayer now={now} s={s} />}
+          {(s.prayerCity || (focused && a)) && (
+            <div className="clock-caption">
+              {focused && a && <h2>{a.name}</h2>}
+              {focused && countdownLabel}
+              {s.prayerCity && <ClockPrayer now={now} s={s} compact={!focused} />}
             </div>
           )}
         </div>

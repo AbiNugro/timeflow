@@ -6,7 +6,13 @@ import { usePrayerCities, usePrayerSchedule } from "@/lib/use-prayer-schedule";
 
 type Zone = (typeof prayerZones)[keyof typeof prayerZones];
 
-function UpcomingPrayer({ next, now, s, zone }: { next: PrayerTime; now: number; s: Settings; zone: Zone }) {
+function UpcomingPrayer({ next, now, s, zone, compact = false }: {
+  next: PrayerTime;
+  now: number;
+  s: Settings;
+  zone: Zone;
+  compact?: boolean;
+}) {
   const id = s.lang === "id";
   const remaining = Math.ceil((next.at - now) / 60_000);
   const hours = Math.floor(remaining / 60);
@@ -17,16 +23,24 @@ function UpcomingPrayer({ next, now, s, zone }: { next: PrayerTime; now: number;
   ].filter(Boolean).join(" ");
   return (
     <p className="prayer-upcoming">
-      <strong>{prayerNames[next.prayer][id ? 0 : 1]}</strong>{" "}
-      <time dateTime={new Date(next.at).toISOString()}>{shortTime(next.at, s, zone.timeZone)} {zone.name}</time>
+      <strong>{prayerNames[next.prayer][id ? 0 : 1]}</strong>
+      {!compact && (
+        <>
+          {" "}<time dateTime={new Date(next.at).toISOString()}>
+            {shortTime(next.at, s, zone.timeZone)} {zone.name}
+          </time>
+        </>
+      )}
       {" · "}{id ? `${countdown} lagi` : `in ${countdown}`}
     </p>
   );
 }
 
-export function FocusPrayer({ now, s }: { now: number | null; s: Settings }) {
+export function ClockPrayer({ now, s, compact }: { now: number | null; s: Settings; compact: boolean }) {
   const { upcoming, zone } = usePrayerSchedule(s.prayerCity, now);
-  return now !== null && upcoming ? <UpcomingPrayer next={upcoming} zone={zone} now={now} s={s} /> : null;
+  return now !== null && upcoming
+    ? <UpcomingPrayer next={upcoming} zone={zone} now={now} s={s} compact={compact} />
+    : null;
 }
 
 function DailyPrayerTimes({ s }: { s: Settings }) {

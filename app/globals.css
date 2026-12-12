@@ -351,21 +351,23 @@ kbd {
   grid-row: 1;
   position: relative;
 }
-.focus-session {
-  position: absolute;
-  inset-block-start: 100%;
+.clock-caption {
   max-width: min(100%, 44rem);
-  margin-top: 12px;
   text-align: center;
   overflow-wrap: anywhere;
 }
-.focus-session h2 {
+.focused .clock-caption {
+  position: absolute;
+  inset-block-start: 100%;
+  margin-top: 12px;
+}
+.clock-caption h2 {
   margin-bottom: 4px;
   font-size: 16px;
   font-weight: 600;
   text-wrap: balance;
 }
-.focus-session .session-countdown {
+.clock-caption .session-countdown {
   color: var(--muted);
   font-size: 14px;
 }
