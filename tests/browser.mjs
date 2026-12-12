@@ -707,3 +707,50 @@ test("focus mode shows the clock, active session, countdown and schedule end tim
     await ctx.close();
   }
 });
+test("prayer times use the selected city's time zone and remain available offline", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  const city = "0353ab4cbed5beae847a7ff6e220b5cf";
+  const api = "https://api.myquran.com/v3/sholat";
+  const row = { subuh: "04:49", dzuhur: "12:24", ashar: "15:50", maghrib: "18:34", isya: "19:49" };
+  const morning = { ...row, subuh: "04:50" };
+  try {
+    await p.clock.setFixedTime(new Date("2026-12-31T21:00:00+07:00"));
+    await ctx.route(`${api}/kabkota/all`, (route) => route.fulfill({
+      json: { status: true, data: [{ id: city, lokasi: "KOTA AMBON" }] },
+    }));
+    for (const [period, date, times] of [
+      ["2026-12", "2026-12-31", row],
+      ["2027-01", "2027-01-01", morning],
+    ]) {
+      await ctx.route(`${api}/jadwal/${city}/${period}`, (route) => route.fulfill({
+        json: { status: true, data: { prov: "MALUKU", jadwal: { [date]: times } } },
+      }));
+    }
+
+    await menuItem(p, "Pengaturan");
+    await p.getByRole("button", { name: "Jadwal salat" }).click();
+    await p.getByRole("searchbox", { name: "Cari kota atau kabupaten" }).fill("Ambon");
+    await p.getByRole("combobox", { name: "Kota atau kabupaten" }).selectOption(city);
+    await p.getByRole("heading", { name: "Kamis, 31 Desember 2026 · WIT" }).waitFor();
+    assert.equal(await p.locator(".prayer-day dt").count(), 5);
+    await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit lagi", { exact: true }).waitFor();
+    await p.getByRole("button", { name: "Tutup", exact: true }).click();
+    await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
+    await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit lagi", { exact: true }).waitFor();
+    await p.clock.setFixedTime(new Date("2026-12-31T22:05:00+07:00"));
+    await p.getByText("Subuh 04:50 WIT · 4 jam 45 menit lagi", { exact: true }).waitFor();
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await ctx.unrouteAll();
+    await ctx.setOffline(true);
+    await p.reload();
+    await menuItem(p, "Pengaturan");
+    await p.getByRole("button", { name: "Jadwal salat" }).click();
+    await p.getByRole("heading", { name: /^Jumat, 0?1 Januari 2027 · WIT$/ }).waitFor();
+    await p.getByText("Subuh 04:50 WIT · 4 jam 45 menit lagi", { exact: true }).waitFor();
+    assert.equal(await p.getByRole("combobox", { name: "Kota atau kabupaten" }).inputValue(), city);
+  } finally {
+    await ctx.close();
+  }
+});

@@ -369,6 +369,45 @@ kbd {
   color: var(--muted);
   font-size: 14px;
 }
+.prayer-upcoming {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+.prayer-upcoming strong {
+  color: var(--mint);
+  font-weight: 600;
+}
+.session-countdown + .prayer-upcoming {
+  margin-top: 10px;
+}
+.prayer-day,
+.prayer-load-error {
+  display: grid;
+  gap: 10px;
+}
+.prayer-day h3 {
+  font-size: 14px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.prayer-day dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.prayer-next-row,
+.prayer-source a {
+  color: var(--mint);
+}
+.prayer-source a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .workspace.focused {
   position: fixed;
   inset: 0;

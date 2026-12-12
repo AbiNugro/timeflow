@@ -17,6 +17,7 @@ export type RecordEntry = Run & {
   status: "completed" | "cancelled";
 };
 export const maxScheduleBlocks = 200;
+export const prayerCityIdPattern = /^[a-f0-9]{32}$/;
 export const defaults = {
   lang: "id",
   theme: "black",
@@ -38,6 +39,7 @@ export const defaults = {
   autoHide: true,
   hideCursor: true,
   reduced: false,
+  prayerCity: "",
 };
 export type Settings = typeof defaults;
 export type Data = {
@@ -187,11 +189,12 @@ export function dayProgress(now: number) {
   end.setDate(start.getDate() + 1);
   return (now - start.getTime()) / (end.getTime() - start.getTime());
 }
-export function shortTime(ts: number, s: Settings) {
+export function shortTime(ts: number, s: Settings, timeZone?: string) {
   return new Intl.DateTimeFormat(s.lang, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: s.hour12 ? "h12" : "h23",
+    timeZone,
   })
     .format(ts)
     .replace(/\./g, ":");
@@ -253,6 +256,7 @@ export function parseData(raw: string): Data {
   const settings = { ...defaults, ...v.settings };
   for (const k of Object.keys(defaults) as (keyof Settings)[])
     if (typeof settings[k] !== typeof defaults[k]) throw Error("settings");
+  if (settings.prayerCity && !prayerCityIdPattern.test(settings.prayerCity)) throw Error("settings");
   for (const [key, values] of Object.entries({
     lang: ["id", "en"],
     theme: ["black", "gray"],

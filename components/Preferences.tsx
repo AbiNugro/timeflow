@@ -9,6 +9,7 @@ import {
   type Settings,
 } from "@/lib/timeflow";
 import { change, snapshot } from "@/lib/store";
+import { PrayerSchedule } from "./PrayerSchedule";
 type Props = {
   data: Data;
   ask: (message: string, yes: () => void) => void;
@@ -102,6 +103,7 @@ export function Preferences({ data, ask, message, install }: Props) {
           t("Tampilan", "Appearance"),
           t("Suara", "Sound"),
           t("Layar", "Display"),
+          t("Jadwal salat", "Prayer times"),
           "Data",
         ].map((x, i) => (
           <button key={i} aria-pressed={i === tab} onClick={() => setTab(i)}>
@@ -190,6 +192,9 @@ export function Preferences({ data, ask, message, install }: Props) {
           </>
         )}
         {tab === 3 && (
+          <PrayerSchedule s={s} selectCity={(value) => update("prayerCity", value)} />
+        )}
+        {tab === 4 && (
           <>
             <h3>{t("Cadangan lokal", "Local backup")}</h3>
             <p>
