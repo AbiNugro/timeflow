@@ -105,7 +105,12 @@ export function Clock({
             </span>
             {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
-          {focused && countdownLabel}
+          {focused && a && (
+            <div className="focus-session">
+              <h2>{a.name}</h2>
+              {countdownLabel}
+            </div>
+          )}
         </div>
         <div className="session-details">
           {a && run && pos ? (

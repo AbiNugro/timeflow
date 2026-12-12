@@ -643,7 +643,7 @@ test("schedule editing is inline and cancellation requires confirmation", async 
     }
   }
 });
-test("focus mode shows the clock, small countdown and end time of the whole schedule", async () => {
+test("focus mode shows the clock, active session, countdown and schedule end time", async () => {
   const { ctx, p } = await visit();
   try {
     await p.clock.setFixedTime(new Date("2026-12-11T14:30:12+07:00"));
@@ -662,6 +662,7 @@ test("focus mode shows the clock, small countdown and end time of the whole sche
       await p.waitForSelector(".workspace.focused");
       await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
       await p.getByText("Jadwal selesai pukul 15:30", { exact: true }).waitFor();
+      await p.getByRole("heading", { name: "Study Session 1", exact: true }).waitFor();
       await p.getByRole("timer").filter({ hasText: /^25:00$/ }).waitFor();
       assert.equal(await p.locator(".session h2").isVisible(), false);
       assert.equal(await p.locator(".focus-progress").isVisible(), false);
@@ -697,6 +698,11 @@ test("focus mode shows the clock, small countdown and end time of the whole sche
       await p.getByRole("heading", { name: "14:30:12", exact: true }).waitFor();
       await p.getByRole("timer").filter({ hasText: /^25:00$/ }).waitFor();
     }
+    await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
+    await p.waitForSelector(".workspace.focused");
+    await p.clock.setFixedTime(new Date("2026-12-11T14:55:12+07:00"));
+    await p.getByRole("heading", { name: "Break", exact: true }).waitFor();
+    await p.getByRole("timer").filter({ hasText: /^05:00$/ }).waitFor();
   } finally {
     await ctx.close();
   }
