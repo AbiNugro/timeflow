@@ -112,7 +112,7 @@ export function Clock({
               {countdownLabel}
             </div>
           )}
-          {s.prayerCity && <ClockPrayer now={now} s={s} compact={!focused} />}
+          {s.prayerCity && <ClockPrayer now={now} s={s} />}
         </div>
         <div className="session-details">
           {a && run && pos ? (

@@ -736,18 +736,25 @@ test("prayer times use the selected city's time zone and remain available offlin
     await p.getByText("Asar 15:50 WIT · 25 menit 0 detik lagi", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Tutup", exact: true }).click();
     const clockPrayer = p.locator(".clock-face .prayer-upcoming");
-    await clockPrayer.filter({ hasText: /^Asar · 25 menit 0 detik lagi$/ }).waitFor();
+    const prayerTimer = clockPrayer.getByRole("timer", { name: "Hitung mundur salat" });
+    await prayerTimer.filter({ hasText: /^00:25:00$/ }).waitFor();
+    await clockPrayer.getByText("Asar 15:50 WIT", { exact: true }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T13:25:01+07:00"));
-    await clockPrayer.filter({ hasText: /^Asar · 24 menit 59 detik lagi$/ }).waitFor();
+    await prayerTimer.filter({ hasText: /^00:24:59$/ }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T13:50:00+07:00"));
-    await clockPrayer.filter({ hasText: /^Magrib · 2 jam 44 menit 0 detik lagi$/ }).waitFor();
+    await prayerTimer.filter({ hasText: /^02:44:00$/ }).waitFor();
+    await clockPrayer.getByText("Magrib 18:34 WIT", { exact: true }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T21:00:00+07:00"));
     await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
-    await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit 0 detik lagi", { exact: true }).waitFor();
+    await prayerTimer.filter({ hasText: /^05:50:00$/ }).waitFor();
+    await clockPrayer.getByText("Subuh 04:50 WIT", { exact: true }).waitFor();
+    assert.ok(await prayerTimer.evaluate((timer) =>
+      timer.getBoundingClientRect().bottom <= timer.nextElementSibling.getBoundingClientRect().top,
+    ));
     const bottomGap = await clockPrayer.evaluate((label) => innerHeight - label.getBoundingClientRect().bottom);
     assert.ok(bottomGap >= 16 && bottomGap <= 24, `Prayer countdown bottom gap: ${bottomGap}px`);
     await p.clock.setFixedTime(new Date("2026-12-31T22:05:01+07:00"));
-    await p.getByText("Subuh 04:50 WIT · 4 jam 44 menit 59 detik lagi", { exact: true }).waitFor();
+    await prayerTimer.filter({ hasText: /^04:44:59$/ }).waitFor();
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
 
     await p.waitForFunction(() => !!navigator.serviceWorker.controller);

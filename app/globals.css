@@ -379,12 +379,20 @@ kbd {
   color: var(--mint);
   font-weight: 600;
 }
+.clock-face > .prayer-upcoming {
+  text-align: center;
+}
+.prayer-countdown {
+  margin-bottom: 2px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
 .focused .clock-face > .prayer-upcoming {
   position: fixed;
   inset-block-end: max(16px, env(safe-area-inset-bottom));
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
-  text-align: center;
 }
 .prayer-day,
 .prayer-load-error {
