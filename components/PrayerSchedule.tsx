@@ -14,12 +14,14 @@ function UpcomingPrayer({ next, now, s, zone, compact = false }: {
   compact?: boolean;
 }) {
   const id = s.lang === "id";
-  const remaining = Math.ceil((next.at - now) / 60_000);
-  const hours = Math.floor(remaining / 60);
-  const minutes = remaining % 60;
+  const remaining = Math.ceil((next.at - now) / 1000);
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor(remaining / 60) % 60;
+  const seconds = remaining % 60;
   const countdown = [
     hours ? `${hours} ${id ? "jam" : "h"}` : "",
     minutes ? `${minutes} ${id ? "menit" : "min"}` : "",
+    `${seconds} ${id ? "detik" : "sec"}`,
   ].filter(Boolean).join(" ");
   return (
     <p className="prayer-upcoming">

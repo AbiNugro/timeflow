@@ -106,13 +106,13 @@ export function Clock({
             </span>
             {s.hour12 && <small>{get("dayPeriod")}</small>}
           </h1>
-          {(s.prayerCity || (focused && a)) && (
+          {focused && a && (
             <div className="clock-caption">
-              {focused && a && <h2>{a.name}</h2>}
-              {focused && countdownLabel}
-              {s.prayerCity && <ClockPrayer now={now} s={s} compact={!focused} />}
+              <h2>{a.name}</h2>
+              {countdownLabel}
             </div>
           )}
+          {s.prayerCity && <ClockPrayer now={now} s={s} compact={!focused} />}
         </div>
         <div className="session-details">
           {a && run && pos ? (

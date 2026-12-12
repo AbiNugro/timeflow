@@ -733,17 +733,21 @@ test("prayer times use the selected city's time zone and remain available offlin
     await p.getByRole("combobox", { name: "Kota atau kabupaten" }).selectOption(city);
     await p.getByRole("heading", { name: "Kamis, 31 Desember 2026 · WIT" }).waitFor();
     assert.equal(await p.locator(".prayer-day dt").count(), 5);
-    await p.getByText("Asar 15:50 WIT · 25 menit lagi", { exact: true }).waitFor();
+    await p.getByText("Asar 15:50 WIT · 25 menit 0 detik lagi", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Tutup", exact: true }).click();
     const clockPrayer = p.locator(".clock-face .prayer-upcoming");
-    await clockPrayer.filter({ hasText: /^Asar · 25 menit lagi$/ }).waitFor();
+    await clockPrayer.filter({ hasText: /^Asar · 25 menit 0 detik lagi$/ }).waitFor();
+    await p.clock.setFixedTime(new Date("2026-12-31T13:25:01+07:00"));
+    await clockPrayer.filter({ hasText: /^Asar · 24 menit 59 detik lagi$/ }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T13:50:00+07:00"));
-    await clockPrayer.filter({ hasText: /^Magrib · 2 jam 44 menit lagi$/ }).waitFor();
+    await clockPrayer.filter({ hasText: /^Magrib · 2 jam 44 menit 0 detik lagi$/ }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T21:00:00+07:00"));
     await p.getByRole("button", { name: "Mode fokus", exact: true }).click();
-    await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit lagi", { exact: true }).waitFor();
-    await p.clock.setFixedTime(new Date("2026-12-31T22:05:00+07:00"));
-    await p.getByText("Subuh 04:50 WIT · 4 jam 45 menit lagi", { exact: true }).waitFor();
+    await p.getByText("Subuh 04:50 WIT · 5 jam 50 menit 0 detik lagi", { exact: true }).waitFor();
+    const bottomGap = await clockPrayer.evaluate((label) => innerHeight - label.getBoundingClientRect().bottom);
+    assert.ok(bottomGap >= 16 && bottomGap <= 24, `Prayer countdown bottom gap: ${bottomGap}px`);
+    await p.clock.setFixedTime(new Date("2026-12-31T22:05:01+07:00"));
+    await p.getByText("Subuh 04:50 WIT · 4 jam 44 menit 59 detik lagi", { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
 
     await p.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -753,7 +757,7 @@ test("prayer times use the selected city's time zone and remain available offlin
     await menuItem(p, "Pengaturan");
     await p.getByRole("button", { name: "Jadwal salat" }).click();
     await p.getByRole("heading", { name: /^Jumat, 0?1 Januari 2027 · WIT$/ }).waitFor();
-    await p.getByText("Subuh 04:50 WIT · 4 jam 45 menit lagi", { exact: true }).waitFor();
+    await p.getByText("Subuh 04:50 WIT · 4 jam 44 menit 59 detik lagi", { exact: true }).waitFor();
     assert.equal(await p.getByRole("combobox", { name: "Kota atau kabupaten" }).inputValue(), city);
   } finally {
     await ctx.close();

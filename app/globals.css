@@ -352,14 +352,12 @@ kbd {
   position: relative;
 }
 .clock-caption {
-  max-width: min(100%, 44rem);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.focused .clock-caption {
   position: absolute;
   inset-block-start: 100%;
+  max-width: min(100%, 44rem);
   margin-top: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .clock-caption h2 {
   margin-bottom: 4px;
@@ -381,8 +379,12 @@ kbd {
   color: var(--mint);
   font-weight: 600;
 }
-.session-countdown + .prayer-upcoming {
-  margin-top: 10px;
+.focused .clock-face > .prayer-upcoming {
+  position: fixed;
+  inset-block-end: max(16px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  text-align: center;
 }
 .prayer-day,
 .prayer-load-error {
