@@ -1,5 +1,6 @@
 @import "tailwindcss";
 :root {
+  scrollbar-gutter: stable both-edges;
   color-scheme: dark;
   --bg: #080808;
   --surface: #121313;
@@ -7,6 +8,11 @@
   --muted: #a2a5a1;
   --mint: #a6e6bd;
   --mono: var(--font-geist-mono), monospace;
+}
+@media (max-width: 650px) {
+  :root {
+    scrollbar-width: thin;
+  }
 }
 * {
   box-sizing: border-box;
@@ -505,6 +511,7 @@ kbd {
   cursor: none;
 }
 .panel {
+  scrollbar-gutter: stable;
   position: fixed;
   inset: 0;
   width: min(560px, calc(100% - 32px));
@@ -586,8 +593,9 @@ html:has(.schedule-page),
   display: grid;
   gap: 17px;
 }
-.panel:has(.appearance-grid) {
+.panel:has(.tabs) {
   width: min(52rem, calc(100% - 32px));
+  height: 32rem;
 }
 .appearance-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -903,15 +911,16 @@ details {
 }
 @media (prefers-reduced-motion: no-preference) {
   .workspace:not(.reduced) :is(
-    .schedule-page, .focus-toolbar, .notice,
-    .tabs + .form-stack,
-    .setup-form > div:not([hidden], .recent-schedule)
+    .focus-toolbar, .notice
   ) {
     animation: enter-content 180ms cubic-bezier(.2, .75, .3, 1);
   }
   .workspace:not(.reduced) .panel[open],
   .workspace:not(.reduced) .panel[open]::backdrop,
-  .workspace:not(.reduced) :is(.clock-area, .clock-caption, .session, .focus-progress, .toast, .topbar) {
+  .workspace:not(.reduced) :is(
+    .clock-area, .clock-caption, .session, .focus-progress, .toast, .topbar,
+    .schedule-page, .tabs + .form-stack, .setup-form > div:not([hidden], .recent-schedule)
+  ) {
     animation: fade-in 160ms ease-out;
   }
   .workspace:not(.reduced) .panel.closing,

@@ -101,6 +101,27 @@ test("layout remains in viewport and focus controls work", async () => {
     await ctx.close();
   }
 });
+test("scrollable views keep the header and settings tabs in place", async () => {
+  const { ctx, p } = await visit({ width: 1200, height: 560 });
+  try {
+    const bar = p.locator(".bar-inner");
+    const initial = await bar.boundingBox();
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
+    await p.getByText("Kustom", { exact: true }).click();
+    assert.ok(await p.evaluate(() => document.documentElement.scrollHeight > innerHeight));
+    assert.deepEqual(await bar.boundingBox(), initial);
+    await p.keyboard.press("Escape");
+    await navItem(p, "Pengaturan");
+    const tabs = p.locator(".tabs");
+    const bounds = await tabs.boundingBox();
+    for (const name of ["Data", "Pintasan", "Tampilan"]) {
+      await p.getByRole("button", { name, exact: true }).click();
+      assert.deepEqual(await tabs.boundingBox(), bounds);
+    }
+  } finally {
+    await ctx.close();
+  }
+});
 test("navigation and settings shortcuts work on mobile", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
