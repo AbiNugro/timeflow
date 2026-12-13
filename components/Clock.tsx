@@ -100,7 +100,6 @@ export function Clock({
               {countdownLabel}
             </div>
           )}
-          {s.prayerCity && <ClockPrayer now={now} s={s} />}
         </div>
         <div className="session-details">
           {a && run && pos ? (
@@ -156,6 +155,7 @@ export function Clock({
             </button>
           )}
         </div>
+        {s.prayerCity && <ClockPrayer now={now} s={s} />}
       </div>
     </section>
   );

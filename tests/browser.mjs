@@ -728,10 +728,16 @@ test("prayer times use the selected city's time zone and remain available offlin
     assert.equal(await p.locator(".prayer-day dt").count(), 5);
     await p.getByText("Asar 15:50 WIT · 25 menit 0 detik lagi", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Tutup", exact: true }).click();
-    const clockPrayer = p.locator(".clock-face .prayer-upcoming");
+    const clockPrayer = p.locator(".clock-center > .prayer-upcoming");
     const prayerTimer = clockPrayer.getByRole("timer", { name: "Hitung mundur salat" });
     await prayerTimer.filter({ hasText: /^00:25:00$/ }).waitFor();
     await clockPrayer.getByText("Asar 15:50 WIT", { exact: true }).waitFor();
+    for (const width of [1366, 320]) {
+      await p.setViewportSize({ width, height: 640 });
+      const bounds = await clockPrayer.boundingBox();
+      assert.ok(Math.abs(bounds.x + bounds.width / 2 - width / 2) < 1);
+      assert.ok(Math.abs(640 - bounds.y - bounds.height - 16) < 1);
+    }
     await p.clock.setFixedTime(new Date("2026-12-31T13:25:01+07:00"));
     await prayerTimer.filter({ hasText: /^00:24:59$/ }).waitFor();
     await p.clock.setFixedTime(new Date("2026-12-31T13:50:00+07:00"));

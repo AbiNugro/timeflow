@@ -336,6 +336,7 @@ kbd {
   display: flow-root;
 }
 .focus-progress {
+  grid-column: 1;
   grid-row: 5;
   align-self: end;
   justify-self: start;
@@ -403,8 +404,16 @@ kbd {
   color: var(--mint);
   font-weight: 600;
 }
-.clock-face > .prayer-upcoming {
+.clock-center > .prayer-upcoming {
+  grid-area: 5 / 1;
+  align-self: end;
+  margin-top: 16px;
   text-align: center;
+}
+@media (max-width: 650px) {
+  .clock-center:has(.focus-progress) > .prayer-upcoming {
+    grid-row: 6;
+  }
 }
 .prayer-countdown {
   margin-bottom: 2px;
@@ -412,8 +421,9 @@ kbd {
   font-weight: 600;
   line-height: 1.25;
 }
-.focused .clock-face > .prayer-upcoming {
+.focused .clock-center > .prayer-upcoming {
   position: fixed;
+  margin: 0;
   inset-block-end: max(16px, env(safe-area-inset-bottom));
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
