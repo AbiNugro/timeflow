@@ -111,7 +111,7 @@ export function Preferences({ data, ask, message, install }: Props) {
           </button>
         ))}
       </div>
-      <div className="form-stack">
+      <div className={tab === 0 ? "form-stack appearance-grid" : "form-stack"}>
         {tab === 0 && (
           <>
             {select(
