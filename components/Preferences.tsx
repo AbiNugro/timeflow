@@ -11,15 +11,16 @@ import {
 import { change, snapshot } from "@/lib/store";
 import { PrayerSchedule } from "./PrayerSchedule";
 type Props = {
+  showShortcuts: boolean;
   data: Data;
   ask: (message: string, yes: () => void) => void;
   message: (s: string) => void;
   install: () => void;
 };
-export function Preferences({ data, ask, message, install }: Props) {
+export function Preferences({ showShortcuts, data, ask, message, install }: Props) {
   const s = data.settings,
     t = (a: string, b: string) => (s.lang === "id" ? a : b);
-  const [tab, setTab] = useState(0),
+  const [tab, setTab] = useState(showShortcuts ? 5 : 0),
     file = useRef<HTMLInputElement>(null);
   const update = <K extends keyof Settings>(k: K, value: Settings[K]) =>
     change((d) => ({ ...d, settings: { ...d.settings, [k]: value } }));
@@ -105,6 +106,7 @@ export function Preferences({ data, ask, message, install }: Props) {
           t("Layar", "Display"),
           t("Jadwal salat", "Prayer times"),
           "Data",
+          t("Pintasan", "Shortcuts"),
         ].map((x, i) => (
           <button key={i} aria-pressed={i === tab} onClick={() => setTab(i)}>
             {x}
@@ -112,6 +114,23 @@ export function Preferences({ data, ask, message, install }: Props) {
         ))}
       </div>
       <div className={tab === 0 ? "form-stack appearance-grid" : "form-stack"}>
+        {tab === 5 && (
+          <>
+            <h3>{t("Pintasan keyboard", "Keyboard shortcuts")}</h3>
+            {[
+              ["F", t("Mode fokus", "Focus mode")],
+              ["S", t("Jadwal", "Schedule")],
+              ["M", t("Aktifkan atau matikan suara", "Toggle sound")],
+              ["H", t("Pintasan", "Shortcuts")],
+              ["Esc", t("Tutup", "Close")],
+            ].map(([key, label]) => (
+              <div className="switch-row" key={key}>
+                {label}
+                <kbd>{key}</kbd>
+              </div>
+            ))}
+          </>
+        )}
         {tab === 0 && (
           <>
             {select(
@@ -156,7 +175,14 @@ export function Preferences({ data, ask, message, install }: Props) {
             {select("finish", t("Dering selesai", "Completion chime"), tones)}
             <button
               className="secondary"
-              onClick={() => void previewChime(s)}
+              onClick={async () => {
+                const result = await previewChime(s);
+                message(result === "played"
+                  ? t("Suara uji diputar.", "Playing the test sound.")
+                  : result === "silent"
+                    ? t("Periksa volume dan dering.", "Check the volume and chime.")
+                    : t("Audio tidak tersedia di browser ini.", "Audio is unavailable in this browser."));
+              }}
             >
               {t("Pratinjau suara", "Preview sound")}
             </button>

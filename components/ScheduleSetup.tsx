@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { RotateCcw, Volume2 } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { draftOf, duration, maxScheduleBlocks, pomodoroBlocks, totalSeconds, type Routine } from "@/lib/timeflow";
 import { PomodoroForm } from "./PomodoroForm";
 import { QuickTimer } from "./QuickTimer";
@@ -7,9 +7,6 @@ import { QuickTimer } from "./QuickTimer";
 export function ScheduleSetup({
   id,
   start,
-  sound,
-  toggleSound,
-  testSound,
   recent,
   replay,
   prepareCustom,
@@ -17,30 +14,12 @@ export function ScheduleSetup({
 }: {
   id: boolean;
   start: (routine: Routine) => void;
-  sound: boolean;
-  toggleSound: () => void;
-  testSound: () => Promise<"played" | "silent" | "unavailable">;
   recent?: Routine;
   replay: (routine: Routine) => void;
   prepareCustom: () => void;
   custom: ReactNode;
 }) {
   const [mode, setMode] = useState<"timer" | "pomodoro" | "custom">("timer");
-  const [soundFeedback, setSoundFeedback] = useState("");
-  async function testAlarm() {
-    setSoundFeedback("");
-    const result = await testSound();
-    const messages = id ? {
-      played: "Suara uji diputar.",
-      silent: "Periksa volume dan dering di Pengaturan.",
-      unavailable: "Audio tidak tersedia di browser ini.",
-    } : {
-      played: "Playing the test sound.",
-      silent: "Check the volume and chime in Settings.",
-      unavailable: "Audio is unavailable in this browser.",
-    };
-    setSoundFeedback(messages[result]);
-  }
   return (
     <div className="form-stack setup-form">
       <fieldset className="setup-modes">
@@ -65,16 +44,6 @@ export function ScheduleSetup({
           </label>
         ))}
       </fieldset>
-      <div className="setup-audio">
-        <label className="check">
-          <input type="checkbox" checked={sound} onChange={toggleSound} />
-          {id ? "Suara alarm" : "Alarm sound"}
-        </label>
-        <button type="button" className="text-btn" onClick={() => void testAlarm()}>
-          <Volume2 size={15} /> {id ? "Tes suara" : "Test sound"}
-        </button>
-        {soundFeedback && <p role="status">{soundFeedback}</p>}
-      </div>
       <div hidden={mode !== "timer"}>
         <QuickTimer id={id} start={start} />
       </div>

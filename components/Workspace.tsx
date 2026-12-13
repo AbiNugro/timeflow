@@ -9,17 +9,12 @@ import {
 import {
   Clock3,
   History,
-  Volume2,
-  VolumeX,
   Maximize,
   Minimize,
   SlidersHorizontal,
   Library,
-  Keyboard,
-  Menu,
   ArrowLeft,
   Square,
-  X,
   Plus,
   Copy,
   Trash2,
@@ -46,7 +41,7 @@ import {
   type RecordEntry,
 } from "@/lib/timeflow";
 import { change, snapshot, serverSnapshot, subscribe } from "@/lib/store";
-import { unlock, notify, previewChime } from "@/lib/audio";
+import { unlock, notify } from "@/lib/audio";
 import { Clock } from "./Clock";
 import { Panel } from "./Panel";
 import { Editor } from "./Editor";
@@ -54,7 +49,7 @@ import { HistoryDurationEditor } from "./HistoryDurationEditor";
 import { ScheduleSetup } from "./ScheduleSetup";
 import { Preferences } from "./Preferences";
 import { Mark } from "./Artwork";
-type View = "setup" | "menu" | "schedule" | "settings" | "history" | "history-edit" | "library" | "help" | null;
+type View = "setup" | "schedule" | "settings" | "history" | "history-edit" | "library" | "help" | null;
 type Prompt = Event & { prompt: () => Promise<void> };
 export default function Workspace() {
   const data = useSyncExternalStore(subscribe, snapshot, serverSnapshot),
@@ -72,22 +67,9 @@ export default function Workspace() {
       label?: string;
     } | null>(null);
   const isScheduleView = view === "setup" || view === "schedule" || view === "history-edit";
-  const menuOpen = view === "menu";
   const scheduleHeading = useRef<HTMLHeadingElement>(null);
   const clockAction = useRef<HTMLButtonElement>(null);
   const wasScheduleView = useRef(false);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
-  const menuClose = useRef<HTMLButtonElement>(null);
-  const menuWasOpen = useRef(false);
-  useEffect(() => {
-    if (view === "menu") {
-      menuClose.current?.focus();
-      menuWasOpen.current = true;
-    } else if (view === null && menuWasOpen.current) {
-      menuTrigger.current?.focus();
-      menuWasOpen.current = false;
-    }
-  }, [view]);
   useEffect(() => {
     if (isScheduleView) scheduleHeading.current?.focus();
     else if (wasScheduleView.current) clockAction.current?.focus();
@@ -222,7 +204,7 @@ export default function Workspace() {
   }, [focus, data.run, s.awake]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && (isScheduleView || menuOpen) && !confirm) {
+      if (e.key === "Escape" && isScheduleView && !confirm) {
         e.preventDefault();
         if (view === "history-edit") backToHistory();
         else open(null);
@@ -263,7 +245,7 @@ export default function Workspace() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, menuOpen, backToHistory]);
+  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, backToHistory]);
   useEffect(() => {
     const r = data.run;
     if (!r || pausedAt(r) !== undefined) return;
@@ -397,13 +379,6 @@ export default function Workspace() {
       <Icon size={18} />
     </button>
   );
-  const shortcuts = [
-    ["F", t("Layar penuh", "Fullscreen")],
-    ["S", t("Jadwal", "Schedule")],
-    ["M", t("Suara", "Sound")],
-    ["H", t("Pintasan", "Shortcuts")],
-    ["Esc", t("Tutup", "Close")],
-  ];
   const title =
     view === "setup"
       ? t("Buat jadwal", "Create schedule")
@@ -413,11 +388,9 @@ export default function Workspace() {
       ? t("Edit durasi", "Edit duration")
       : view === "library"
         ? t("Pustaka template", "Template library")
-        : view === "settings"
+        : view === "settings" || view === "help"
           ? t("Pengaturan", "Settings")
-          : view === "history"
-            ? t("Riwayat jadwal", "Schedule history")
-            : t("Pintasan keyboard", "Keyboard shortcuts");
+          : t("Riwayat jadwal", "Schedule history");
   const nFinished = (h: RecordEntry) =>
     timeline(h).filter((b) => b.end <= h.stopped);
   const hidden = focus && idle && s.autoHide && !view;
@@ -468,8 +441,6 @@ export default function Workspace() {
           )}
           {paused && <p className="focus-schedule-end">{t("Jadwal dijeda", "Schedule paused")}</p>}
           <div className="focus-toolbar-actions">
-            {data.run && !s.sound &&
-              action(t("Aktifkan suara", "Enable sound"), VolumeX, mute)}
             {data.run && (
               <>
                 {action(paused ? t("Lanjutkan", "Resume") : t("Jeda", "Pause"), paused ? Play : Pause, togglePause)}
@@ -505,63 +476,39 @@ export default function Workspace() {
                 <button
                   type="button"
                   className="text-btn focus-entry"
+                  aria-label={t("Mode fokus", "Focus mode")}
+                  title={t("Mode fokus", "Focus mode")}
                   onClick={() => {
                     close();
                     void toggleFull();
                   }}
                 >
                   <Maximize size={15} />
-                  {t("Mode fokus", "Focus mode")}
+                  <span>{t("Mode fokus", "Focus mode")}</span>
                 </button>
-                <button
-                  ref={menuTrigger}
-                  type="button"
-                  className="icon"
-                  aria-label="Menu"
-                  aria-expanded={menuOpen}
-                  aria-controls="side-menu"
-                  onClick={() => open(menuOpen ? null : "menu")}
-                >
-                  <Menu size={18} />
-                </button>
+                <nav className="main-nav" aria-label={t("Utama", "Main")}>
+                  {([
+                    ["library", Library, t("Pustaka", "Library")],
+                    ["history", History, t("Riwayat", "History")],
+                    ["settings", SlidersHorizontal, t("Pengaturan", "Settings")],
+                  ] as const).map(([target, Icon, label]) => (
+                    <button
+                      key={target}
+                      type="button"
+                      className="text-btn"
+                      aria-label={label}
+                      title={label}
+                      aria-haspopup="dialog"
+                      onClick={() => open(target)}
+                    >
+                      <Icon size={16} />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </nav>
               </div>
             )}
           </div>
-          <nav
-            className="side-menu"
-            id="side-menu"
-            aria-labelledby="side-menu-title"
-            hidden={!menuOpen}
-          >
-            <div className="side-menu-head">
-              <h2 id="side-menu-title">Menu</h2>
-              <button
-                ref={menuClose}
-                className="icon"
-                aria-label={t("Tutup menu", "Close menu")}
-                onClick={close}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="menu-actions">
-              {([
-                [Library, t("Pustaka template", "Template library"), () => open("library")],
-                [History, t("Riwayat", "History"), () => open("history")],
-                [s.sound ? Volume2 : VolumeX, s.sound ? t("Matikan suara", "Mute") : t("Aktifkan suara", "Enable sound"), () => {
-                  mute();
-                  close();
-                }],
-                [SlidersHorizontal, t("Pengaturan", "Settings"), () => open("settings")],
-                [Keyboard, t("Pintasan keyboard", "Keyboard shortcuts"), () => open("help")],
-              ] as const).map(([Icon, label, fn]) => (
-                <button key={label} className="text-btn" onClick={fn}>
-                  <Icon size={17} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </nav>
         </header>
       )}
       <div className="shell body-shell">
@@ -583,9 +530,6 @@ export default function Workspace() {
               <ScheduleSetup
                 id={id}
                 start={start}
-                sound={s.sound}
-                toggleSound={mute}
-                testSound={() => previewChime(snapshot().settings)}
                 recent={data.history[0]}
                 replay={(routine) => start(routine, { consumeDraft: false })}
                 prepareCustom={() => prepareDraft()}
@@ -611,7 +555,7 @@ export default function Workspace() {
           />
         )}
       </div>
-      {view && !menuOpen && !isScheduleView && (
+      {view && !isScheduleView && (
         <Panel
           key={view}
           title={title}
@@ -782,8 +726,9 @@ export default function Workspace() {
               ))}
             </div>
           )}
-          {view === "settings" && (
+          {(view === "settings" || view === "help") && (
             <Preferences
+              showShortcuts={view === "help"}
               data={data}
               ask={ask}
               message={message}
@@ -801,13 +746,6 @@ export default function Workspace() {
               }}
             />
           )}
-          {view === "help" &&
-            shortcuts.map(([k, l]) => (
-              <div className="switch-row" key={k}>
-                {l}
-                <kbd>{k}</kbd>
-              </div>
-            ))}
           {msg && (
             <p role="status" className="notice">
               {msg}

@@ -31,12 +31,11 @@ async function visit(size = { width: 1365, height: 840 }) {
   );
   return { ctx, p };
 }
-async function menuItem(p, name) {
-  await p.getByRole("button", { name: "Menu", exact: true }).click();
+async function navItem(p, name) {
   await p.getByRole("button", { name, exact: true }).click();
 }
 async function openTemplate(p, name) {
-  await menuItem(p, "Pustaka template");
+  await navItem(p, "Pustaka");
   await p.getByRole("dialog")
     .locator(".library-entry")
     .filter({ has: p.getByRole("heading", { name, exact: true }) })
@@ -102,26 +101,19 @@ test("layout remains in viewport and focus controls work", async () => {
     await ctx.close();
   }
 });
-test("the hamburger opens a right-side menu without a dialog", async () => {
+test("navigation and settings shortcuts work on mobile", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
-    const trigger = p.getByRole("button", { name: "Menu", exact: true });
-    await trigger.click();
-    const drawer = p.getByRole("navigation", { name: "Menu", exact: true });
-    await drawer.waitFor();
-    assert.equal(await trigger.getAttribute("aria-expanded"), "true");
-    assert.equal(await p.getByRole("dialog").count(), 0);
-    await p.waitForFunction(() => {
-      const bounds = document.getElementById("side-menu").getBoundingClientRect();
-      return bounds.left > 0 && bounds.top > 0 &&
-        Math.abs(bounds.right - innerWidth) < 1 &&
-        Math.abs(bounds.bottom - innerHeight) < 2;
-    });
-    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+    const nav = p.getByRole("navigation", { name: "Utama" });
+    assert.equal(await nav.getByRole("button").count(), 3);
+    assert.ok(await nav.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+    await navItem(p, "Pengaturan");
+    await p.getByRole("button", { name: "Pintasan", exact: true }).click();
+    await p.getByRole("heading", { name: "Pintasan keyboard" }).waitFor();
     await p.keyboard.press("Escape");
-    await drawer.waitFor({ state: "hidden" });
-    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
-    assert.ok(await trigger.evaluate((button) => button === document.activeElement));
+    await p.getByRole("dialog").waitFor({ state: "hidden" });
+    await p.keyboard.press("h");
+    await p.getByRole("heading", { name: "Pintasan keyboard" }).waitFor();
   } finally {
     await ctx.close();
   }
@@ -130,7 +122,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
-    await p.getByRole("checkbox", { name: "Suara alarm" }).uncheck();
+    assert.equal(await p.getByRole("checkbox", { name: "Suara alarm" }).count(), 0);
     await p.getByRole("button", { name: "Mulai timer", exact: true }).click();
     const cancel = p.getByRole("button", { name: "Batalkan jadwal", exact: true });
     await cancel.click();
@@ -138,9 +130,6 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
     await p.getByRole("timer").waitFor();
     await p.keyboard.press("f");
     await p.waitForSelector(".workspace.focused");
-    const enableSound = p.getByRole("button", { name: "Aktifkan suara", exact: true });
-    await enableSound.click();
-    await enableSound.waitFor({ state: "detached" });
     await cancel.click();
     await p.getByRole("button", { name: "Ya, batalkan jadwal", exact: true }).click();
     await cancel.waitFor({ state: "hidden" });
@@ -154,7 +143,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
 test("history can replay an exact timer or start it with an edited duration", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
-    assert.deepEqual(await p.getByRole("button").allTextContents(), ["Mode fokus", "", "Buat jadwal"]);
+    assert.deepEqual(await p.getByRole("button").allTextContents(), ["Mode fokus", "Pustaka", "Riwayat", "Pengaturan", "Buat jadwal"]);
     await p.clock.install();
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
     await p.getByLabel("Menit", { exact: true }).fill("1");
@@ -178,7 +167,7 @@ test("history can replay an exact timer or start it with an edited duration", as
     await openScheduleEditor(p);
     await p.getByLabel("Nama jadwal", { exact: true }).fill("Draf lain");
     await p.getByRole("button", { name: "Kembali ke jam", exact: true }).click();
-    await menuItem(p, "Riwayat");
+    await navItem(p, "Riwayat");
     await p.getByRole("button", { name: "Pakai lagi Timer", exact: true }).click();
     await p.getByRole("dialog").waitFor({ state: "hidden" });
     await p.getByRole("timer").filter({ hasText: /^01:33$/ }).waitFor();
@@ -189,7 +178,7 @@ test("history can replay an exact timer or start it with an edited duration", as
     assert.deepEqual(replay.history, history);
     assert.equal(replay.draft.name, "Draf lain");
 
-    await menuItem(p, "Riwayat");
+    await navItem(p, "Riwayat");
     await p.getByRole("button", { name: "Pakai lagi Timer", exact: true }).click();
     const confirmation = p.getByRole("dialog", { name: "Konfirmasi" });
     await confirmation.getByText("Ganti jadwal yang sedang berjalan?").waitFor();
@@ -223,13 +212,14 @@ test("history can replay an exact timer or start it with an edited duration", as
     await ctx.close();
   }
 });
-test("setup plays a test chime and can repeat the last schedule", async () => {
+test("settings plays a test chime and can repeat the last schedule", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
     const at = new Date("2026-12-11T14:00:00+07:00");
     await p.clock.setFixedTime(at);
-    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
-    await p.getByRole("checkbox", { name: "Suara alarm" }).uncheck();
+    await navItem(p, "Pengaturan");
+    await p.getByRole("button", { name: "Suara", exact: true }).click();
+    await p.getByRole("checkbox", { name: "Suara notifikasi" }).uncheck();
     await p.evaluate(() => {
       window.previewNotes = 0;
       const createOscillator = AudioContext.prototype.createOscillator;
@@ -238,10 +228,12 @@ test("setup plays a test chime and can repeat the last schedule", async () => {
         return createOscillator.call(this);
       };
     });
-    await p.getByRole("button", { name: "Tes suara", exact: true }).click();
+    await p.getByRole("button", { name: "Pratinjau suara", exact: true }).click();
     await p.getByText("Suara uji diputar.", { exact: true }).waitFor();
     assert.equal(await p.evaluate(() => window.previewNotes), 6);
-    assert.equal(await p.getByRole("checkbox", { name: "Suara alarm" }).isChecked(), false);
+    assert.equal(await p.getByRole("checkbox", { name: "Suara notifikasi" }).isChecked(), false);
+    await p.keyboard.press("Escape");
+    await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
 
     await p.getByLabel("Menit", { exact: true }).fill("0");
     await p.getByLabel("Detik", { exact: true }).fill("15");
@@ -315,7 +307,6 @@ test("focus mode restores alarms after reload and rings at delayed boundaries", 
   try {
     await p.clock.install();
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
-    assert.ok(await p.getByRole("checkbox", { name: "Suara alarm" }).isChecked());
     await p.getByRole("button", { name: "Kembali ke jam" }).click();
     await openTemplate(p, "Balanced Study");
     await p.getByRole("button", { name: "Mulai jadwal", exact: true }).click();
@@ -432,7 +423,7 @@ test("template → schedule → refresh → next session → history, without du
     );
     assert.equal(history.length, 1);
     assert.equal(history[0].status, "completed");
-    await menuItem(p, "Riwayat");
+    await navItem(p, "Riwayat");
     await p
       .getByText(/Balanced Study/)
       .last()
@@ -458,7 +449,7 @@ test("Pomodoro presets work alongside saved templates", async () => {
     );
     await p.keyboard.press("Escape");
 
-    await menuItem(p, "Pustaka template");
+    await navItem(p, "Pustaka");
     const library = p.getByRole("dialog");
     await library.getByRole("heading", { name: "Balanced Study" }).waitFor();
     await library
@@ -551,7 +542,7 @@ test("settings sync across tabs, JSON backup round trip, offline reload", async 
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
     const p2 = await ctx.newPage();
     await p2.goto(base);
-    await menuItem(p, "Pengaturan");
+    await navItem(p, "Pengaturan");
     await p.getByLabel("Tampilkan persentase").uncheck();
     await p2.waitForFunction(() => !document.querySelector(".progress-value"));
     await p.getByRole("button", { name: "Data", exact: true }).click();
@@ -587,7 +578,7 @@ test("schedule editing is inline and cancellation requires confirmation", async 
         assert.ok(Math.abs(r.y + r.height / 2 - size.height / 2) < 2);
         assert.ok(r.width < size.width && r.height < size.height);
       }
-      await menuItem(p, "Pengaturan");
+      await navItem(p, "Pengaturan");
       await centered();
       await p.keyboard.press("Escape");
       await openTemplate(p, "Balanced Study");
@@ -727,7 +718,7 @@ test("prayer times use the selected city's time zone and remain available offlin
       }));
     }
 
-    await menuItem(p, "Pengaturan");
+    await navItem(p, "Pengaturan");
     await p.getByRole("button", { name: "Jadwal salat" }).click();
     await p.getByRole("searchbox", { name: "Cari kota atau kabupaten" }).fill("Ambon");
     await p.getByRole("combobox", { name: "Kota atau kabupaten" }).selectOption(city);
@@ -761,7 +752,7 @@ test("prayer times use the selected city's time zone and remain available offlin
     await ctx.unrouteAll();
     await ctx.setOffline(true);
     await p.reload();
-    await menuItem(p, "Pengaturan");
+    await navItem(p, "Pengaturan");
     await p.getByRole("button", { name: "Jadwal salat" }).click();
     await p.getByRole("heading", { name: /^Jumat, 0?1 Januari 2027 · WIT$/ }).waitFor();
     await p.getByText("Subuh 04:50 WIT · 4 jam 44 menit 59 detik lagi", { exact: true }).waitFor();
