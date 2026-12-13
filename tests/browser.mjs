@@ -538,6 +538,9 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
 test("settings sync across tabs, JSON backup round trip, offline reload", async () => {
   const { ctx, p } = await visit();
   try {
+    const worker = await p.request.get(new URL("/sw.js", p.url()).href);
+    assert.equal(worker.status(), 200);
+    assert.match(worker.headers()["content-type"], /javascript/);
     await p.evaluate(() => navigator.serviceWorker.ready);
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
     const p2 = await ctx.newPage();

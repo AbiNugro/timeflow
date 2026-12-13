@@ -32,6 +32,7 @@ button {
   cursor: pointer;
   color: inherit;
   transition:
+    opacity 160ms ease-out,
     background-color 0.16s,
     color 0.16s,
     transform 0.16s;
@@ -890,6 +891,36 @@ details {
   position: sticky;
   bottom: 0;
   margin-top: 16px;
+}
+@keyframes enter-content {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace:not(.reduced) :is(
+    .schedule-page, .focus-toolbar, .notice,
+    .tabs + .form-stack,
+    .setup-form > div:not([hidden], .recent-schedule)
+  ) {
+    animation: enter-content 180ms cubic-bezier(.2, .75, .3, 1);
+  }
+  .workspace:not(.reduced) .panel[open],
+  .workspace:not(.reduced) .panel[open]::backdrop,
+  .workspace:not(.reduced) :is(.clock-area, .clock-caption, .session, .focus-progress, .toast, .topbar) {
+    animation: fade-in 160ms ease-out;
+  }
+  .workspace:not(.reduced) .panel.closing,
+  .workspace:not(.reduced) .panel.closing::backdrop {
+    animation: fade-out 120ms ease-in forwards;
+  }
+  @keyframes fade-out {
+    to { opacity: 0; }
+  }
 }
 .reduced * {
   transition: none !important;

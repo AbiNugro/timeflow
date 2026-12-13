@@ -113,7 +113,7 @@ export function Preferences({ showShortcuts, data, ask, message, install }: Prop
           </button>
         ))}
       </div>
-      <div className={tab === 0 ? "form-stack appearance-grid" : "form-stack"}>
+      <div key={tab} className={tab === 0 ? "form-stack appearance-grid" : "form-stack"}>
         {tab === 5 && (
           <>
             <h3>{t("Pintasan keyboard", "Keyboard shortcuts")}</h3>

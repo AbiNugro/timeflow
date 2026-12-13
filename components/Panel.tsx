@@ -12,6 +12,19 @@ export function Panel({
   closeLabel: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  function dismiss() {
+    const dialog = ref.current;
+    if (!dialog || dialog.classList.contains("closing")) return;
+    dialog.classList.add("closing");
+    const exit = dialog.getAnimations().find(
+      animation => animation instanceof CSSAnimation && animation.animationName === "fade-out",
+    );
+    if (!exit) return close();
+    const finish = () => {
+      if (dialog.open) close();
+    };
+    exit.finished.then(finish, finish);
+  }
   useEffect(() => {
     const dlg = ref.current;
     const prior = document.activeElement as HTMLElement;
@@ -28,7 +41,7 @@ export function Panel({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        dismiss();
       }}
       onClick={(e) => {
         if (e.target === ref.current) {
@@ -39,7 +52,7 @@ export function Panel({
             e.clientY < r.top ||
             e.clientY > r.bottom
           )
-            close();
+            dismiss();
         }
       }}
     >
@@ -49,7 +62,7 @@ export function Panel({
           className="icon"
           aria-label={closeLabel}
           title={closeLabel}
-          onClick={close}
+          onClick={dismiss}
         >
           <X />
         </button>
