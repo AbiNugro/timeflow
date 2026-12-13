@@ -3,7 +3,6 @@ import type { Ref } from "react";
 import { useClockTime } from "@/lib/use-clock-time";
 import { ClockPrayer } from "./PrayerSchedule";
 import {
-  dayProgress,
   position,
   blockSeconds,
   duration,
@@ -56,18 +55,7 @@ export function Clock({
       {paused ? (id ? "dijeda" : "paused") : (id ? "tersisa" : "remaining")}
     </p>
   );
-  const percent =
-    now === null
-      ? null
-      : Math.floor(100 * (a && pos ? pos.progress : dayProgress(now)));
-  const metric = a
-    ? id
-      ? "Progres sesi"
-      : "Session progress"
-    : id
-      ? "Hari berlalu"
-      : "Day elapsed";
-  const showSessionProgress = s.progress && Boolean(a);
+  const metric = id ? "Progres sesi" : "Session progress";
   return (
     <section
       className="clock-area"
@@ -134,15 +122,15 @@ export function Clock({
             </p>
           )}
         </div>
-        {(s.percentage || showSessionProgress) && (
+        {a && (s.percentage || s.progress) && (
           <div className="focus-progress">
             {s.percentage && (
               <p>
-                <span>{metric}</span> <span className="progress-value">{percent ?? "—"}%</span>
+                <span>{metric}</span> <span className="progress-value">{Math.floor(100 * pos.progress)}%</span>
               </p>
             )}
-            {showSessionProgress && (
-              <progress aria-label={metric} max={1} value={pos?.progress} />
+            {s.progress && (
+              <progress aria-label={metric} max={1} value={pos.progress} />
             )}
           </div>
         )}

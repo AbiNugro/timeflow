@@ -473,19 +473,6 @@ export default function Workspace() {
             </a>
             {!isScheduleView && (
               <div className="topbar-actions">
-                <button
-                  type="button"
-                  className="text-btn focus-entry"
-                  aria-label={t("Mode fokus", "Focus mode")}
-                  title={t("Mode fokus", "Focus mode")}
-                  onClick={() => {
-                    close();
-                    void toggleFull();
-                  }}
-                >
-                  <Maximize size={15} />
-                  <span>{t("Mode fokus", "Focus mode")}</span>
-                </button>
                 <nav className="main-nav" aria-label={t("Utama", "Main")}>
                   {([
                     ["library", Library, t("Pustaka", "Library")],
@@ -506,6 +493,19 @@ export default function Workspace() {
                     </button>
                   ))}
                 </nav>
+                <button
+                  type="button"
+                  className="text-btn focus-entry"
+                  aria-label={t("Mode fokus", "Focus mode")}
+                  title={t("Mode fokus", "Focus mode")}
+                  onClick={() => {
+                    close();
+                    void toggleFull();
+                  }}
+                >
+                  <Maximize size={15} />
+                  <span>{t("Mode fokus", "Focus mode")}</span>
+                </button>
               </div>
             )}
           </div>

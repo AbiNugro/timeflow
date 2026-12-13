@@ -143,7 +143,7 @@ test("the running schedule can be cancelled from the clock and focus mode", asyn
 test("history can replay an exact timer or start it with an edited duration", async () => {
   const { ctx, p } = await visit({ width: 320, height: 640 });
   try {
-    assert.deepEqual(await p.getByRole("button").allTextContents(), ["Mode fokus", "Pustaka", "Riwayat", "Pengaturan", "Buat jadwal"]);
+    assert.deepEqual(await p.getByRole("button").allTextContents(), ["Pustaka", "Riwayat", "Pengaturan", "Mode fokus", "Buat jadwal"]);
     await p.clock.install();
     await p.getByRole("button", { name: "Buat jadwal", exact: true }).click();
     await p.getByLabel("Menit", { exact: true }).fill("1");
@@ -543,8 +543,9 @@ test("settings sync across tabs, JSON backup round trip, offline reload", async 
     const p2 = await ctx.newPage();
     await p2.goto(base);
     await navItem(p, "Pengaturan");
-    await p.getByLabel("Tampilkan persentase").uncheck();
-    await p2.waitForFunction(() => !document.querySelector(".progress-value"));
+    await navItem(p2, "Pengaturan");
+    await p.getByLabel("Persentase sesi").uncheck();
+    await p2.getByLabel("Persentase sesi").and(p2.locator(":not(:checked)")).waitFor();
     await p.getByRole("button", { name: "Data", exact: true }).click();
     const download = p.waitForEvent("download");
     await p.getByRole("button", { name: "Ekspor JSON" }).click();
@@ -623,7 +624,8 @@ test("schedule editing is inline and cancellation requires confirmation", async 
       await p
         .getByRole("button", { name: "Ya, batalkan jadwal", exact: true })
         .click();
-      await p.getByText("Hari berlalu", { exact: true }).waitFor();
+      await p.getByRole("button", { name: "Buat jadwal", exact: true }).waitFor();
+      assert.equal(await p.locator(".focus-progress").count(), 0);
       const data = await p.evaluate(() =>
         JSON.parse(localStorage.getItem("timeflow:workspace")),
       );

@@ -182,13 +182,6 @@ export function draftOf(r?: Routine): Draft {
     immediate: true,
   };
 }
-export function dayProgress(now: number) {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(start.getDate() + 1);
-  return (now - start.getTime()) / (end.getTime() - start.getTime());
-}
 export function shortTime(ts: number, s: Settings, timeZone?: string) {
   return new Intl.DateTimeFormat(s.lang, {
     hour: "2-digit",

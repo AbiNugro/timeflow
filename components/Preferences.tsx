@@ -160,7 +160,7 @@ export function Preferences({ showShortcuts, data, ask, message, install }: Prop
             )}
             {range("brightness", t("Kecerahan", "Brightness"), 40)}
             {toggle("hour12", t("Format 12 jam", "12-hour format"))}
-            {toggle("percentage", t("Tampilkan persentase", "Show percentage"))}
+            {toggle("percentage", t("Persentase sesi", "Session percentage"))}
             {toggle("date", t("Tampilkan tanggal", "Show date"))}
             {toggle("progress", t("Progres sesi", "Session progress"))}
             {toggle("upcoming", t("Aktivitas berikutnya", "Upcoming activity"))}

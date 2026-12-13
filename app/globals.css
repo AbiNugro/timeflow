@@ -112,9 +112,9 @@ a {
 }
 .main-nav {
   display: flex;
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: 8px;
-  margin-inline-start: 4px;
+  border-inline-end: 1px solid var(--line);
+  padding-inline-end: 8px;
+  margin-inline-end: 4px;
 }
 .main-nav .text-btn,
 .topbar-actions .focus-entry {
