@@ -19,9 +19,10 @@ export function ScheduleSetup({
   prepareCustom: () => void;
   custom: ReactNode;
 }) {
-  const [mode, setMode] = useState<"timer" | "pomodoro" | "custom">("timer");
+  const [selection, setMode] = useState<"timer" | "pomodoro" | "custom">();
+  const mode = selection ?? "timer";
   return (
-    <div className="form-stack setup-form">
+    <div className="form-stack setup-form" data-selection={selection}>
       <fieldset className="setup-modes">
         <legend className="sr-only">{id ? "Jenis jadwal" : "Schedule type"}</legend>
         {([

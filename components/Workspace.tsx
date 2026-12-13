@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   Clock3,
   History,
@@ -70,6 +71,16 @@ export default function Workspace() {
   const scheduleHeading = useRef<HTMLHeadingElement>(null);
   const clockAction = useRef<HTMLButtonElement>(null);
   const wasScheduleView = useRef(false);
+  const switchSchedule = useCallback((next: "setup" | null) => {
+    if (!document.startViewTransition || s.reduced ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      open(next);
+      return;
+    }
+    document.startViewTransition(() => {
+      flushSync(() => open(next));
+    });
+  }, [s.reduced]);
   useEffect(() => {
     if (isScheduleView) scheduleHeading.current?.focus();
     else if (wasScheduleView.current) clockAction.current?.focus();
@@ -207,6 +218,7 @@ export default function Workspace() {
       if (e.key === "Escape" && isScheduleView && !confirm) {
         e.preventDefault();
         if (view === "history-edit") backToHistory();
+        else if (view === "setup") switchSchedule(null);
         else open(null);
         return;
       }
@@ -227,7 +239,7 @@ export default function Workspace() {
           break;
         case "s":
           if (snapshot().run) edit();
-          else open("setup");
+          else switchSchedule("setup");
           break;
         case "m":
           mute();
@@ -245,7 +257,7 @@ export default function Workspace() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, backToHistory]);
+  }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, backToHistory, switchSchedule]);
   useEffect(() => {
     const r = data.run;
     if (!r || pausedAt(r) !== undefined) return;
@@ -301,7 +313,8 @@ export default function Workspace() {
   }, [data.run]);
   const close = () => {
     setHistoryEdit(null);
-    open(null);
+    if (view === "setup") switchSchedule(null);
+    else open(null);
   };
   const togglePause = useCallback(() => {
     const run = snapshot().run;
@@ -548,7 +561,7 @@ export default function Workspace() {
             s={s}
             run={data.run}
             focused={focus}
-            edit={() => (data.run ? edit() : open("setup"))}
+            edit={() => (data.run ? edit() : switchSchedule("setup"))}
             cancel={cancelRun}
             togglePause={togglePause}
             actionRef={clockAction}

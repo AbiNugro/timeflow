@@ -910,6 +910,16 @@ details {
   from { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(root) {
+    animation-duration: 180ms;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-timing-function: ease-in-out;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
   .workspace:not(.reduced) :is(
     .focus-toolbar, .notice
   ) {
@@ -918,10 +928,16 @@ details {
   .workspace:not(.reduced) .panel[open],
   .workspace:not(.reduced) .panel[open]::backdrop,
   .workspace:not(.reduced) :is(
-    .clock-area, .clock-caption, .session, .focus-progress, .toast, .topbar,
-    .schedule-page, .tabs + .form-stack, .setup-form > div:not([hidden], .recent-schedule)
+    .clock-caption, .session, .focus-progress, .toast, .topbar,
+    .schedule-page:not(:has(.setup-form)), .tabs + .form-stack,
+    .setup-form[data-selection] > div:not([hidden], .recent-schedule)
   ) {
     animation: fade-in 160ms ease-out;
+  }
+  @supports not selector(::view-transition-group(root)) {
+    .workspace:not(.reduced) :is(.clock-area, .schedule-page:has(.setup-form)) {
+      animation: fade-in 160ms ease-out;
+    }
   }
   .workspace:not(.reduced) .panel.closing,
   .workspace:not(.reduced) .panel.closing::backdrop {
