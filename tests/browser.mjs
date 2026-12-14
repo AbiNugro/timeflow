@@ -309,8 +309,10 @@ test("Pomodoro can start directly from the schedule setup on mobile", async () =
     await timerMode.press("ArrowRight");
     assert.ok(await p.getByRole("radio", { name: "Pomodoro", exact: true }).isChecked());
     assert.equal(await p.getByRole("button", { name: "Mulai timer", exact: true }).count(), 0);
-    await p.getByRole("combobox", { name: "Pola fokus dan istirahat" })
-      .selectOption({ label: "50 menit fokus / 10 menit jeda" });
+    const patterns = p.getByRole("group", { name: "Pola fokus dan istirahat" });
+    assert.ok(await patterns.getByRole("radio", { name: /25 menit fokus/ }).isChecked());
+    await patterns.getByText("50 menit fokus").click();
+    assert.ok(await patterns.getByRole("radio", { name: /50 menit fokus/ }).isChecked());
     await p.getByRole("spinbutton", { name: "Jumlah putaran" }).fill("3");
     await p.getByText("Total 180 menit", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Mulai Pomodoro", exact: true }).click();
@@ -509,13 +511,13 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
     const startButtonBox = await startButton.boundingBox();
     assert.ok(startButtonBox.y + startButtonBox.height <= p.viewportSize().height);
     await p.getByText("Tambahkan putaran Pomodoro", { exact: true }).click();
-    const pattern = p.getByRole("combobox", { name: "Pola fokus dan istirahat", exact: true });
+    const pattern = p.getByRole("radio", { name: /25 menit fokus/ });
     const rounds = p.getByRole("spinbutton", { name: "Jumlah putaran", exact: true });
     const add = p.getByRole("button", { name: "Tambah Pomodoro", exact: true });
 
     await rounds.fill("101");
     assert.ok(await add.isDisabled());
-    await pattern.selectOption({ label: "50 menit fokus / 10 menit jeda" });
+    await pattern.press("ArrowRight");
     await rounds.fill("3");
     await add.click();
     assert.equal(
@@ -523,7 +525,7 @@ test("custom Pomodoro rounds show the whole schedule end time in focus mode", as
       "Pomodoro 50/10",
     );
 
-    await pattern.selectOption({ label: "25 menit fokus / 5 menit jeda" });
+    await pattern.press("Space");
     await rounds.fill("1");
     await add.click();
     const durations = p.getByLabel("Durasi (menit)", { exact: true });

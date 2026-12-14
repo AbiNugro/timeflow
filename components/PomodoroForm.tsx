@@ -28,16 +28,25 @@ export function PomodoroForm({
   }
   return (
     <form className="form-stack pomodoro-form" onSubmit={submit}>
-      <label>
-        {t("Pola fokus dan istirahat", "Focus and break pattern")}
-        <select value={pattern} onChange={(event) => setPattern(Number(event.target.value))}>
-          {pomodoroPresets.map(({ id: presetId, focus, rest }, index) => (
-            <option key={presetId} value={index}>
-              {t(`${focus} menit fokus / ${rest} menit jeda`, `${focus} min focus / ${rest} min break`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <fieldset className="pomodoro-patterns">
+        <legend>{t("Pola fokus dan istirahat", "Focus and break pattern")}</legend>
+        {pomodoroPresets.map(({ id: presetId, focus, rest }, index) => (
+          <label key={presetId}>
+            <input
+              className="sr-only"
+              type="radio"
+              name="pomodoro-pattern"
+              value={presetId}
+              checked={pattern === index}
+              onChange={() => setPattern(index)}
+            />
+            <span>
+              <strong>{focus} {t("menit fokus", "min focus")}</strong>
+              <small>{rest} {t("menit jeda", "min break")}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <div className="pomodoro-rounds">
         <label>
           {t("Jumlah putaran", "Number of rounds")}
