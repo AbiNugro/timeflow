@@ -17,6 +17,14 @@ Gunakan Node.js 22.16 atau lebih baru dan npm. Jalankan `npm ci`, lalu `npm run 
 
 Untuk uji browser pada mesin baru, jalankan `npx playwright install chromium`, lalu `npm run build` dan `npm run test:browser`. Pengujian membuka server sementara pada port lokal yang tersedia.
 
+## Alarm saat tab ditutup
+
+Di Chrome atau Edge desktop, buka **Alarm** → **Agar alarm dan timer berbunyi saat tab ditutup** → **Unduh ekstensi**. Ekstrak ZIP ke folder permanen. Buka `chrome://extensions` atau `edge://extensions`, aktifkan **Mode developer**, pilih **Load unpacked**, lalu pilih folder berisi `manifest.json`. Muat ulang TimeFlow dan pastikan menu Alarm menampilkan **Ekstensi aktif**.
+
+Ekstensi berlaku untuk alamat TimeFlow tempat ZIP diunduh. Waktu alarm, waktu akhir jadwal, volume dan nada akhir disimpan lokal. Jeda, lanjutkan, pembatalan dan pengaturan suara ikut tersinkron. Dering antar sesi tetap memerlukan tab terbuka.
+
+Biarkan browser berjalan dan perangkat tetap aktif. Browser bisa menunda alarm. Pengingat yang terlambat satu menit atau lebih dilewati. Setelah menonaktifkan atau menghapus ekstensi, muat ulang TimeFlow agar suara kembali ditangani tab.
+
 ## Menggunakan TimeFlow
 
 Di **Buat jadwal**, pilih **Timer** untuk satu hitung mundur, **Pomodoro** untuk putaran fokus dan istirahat, atau **Kustom** untuk menyusun aktivitas sendiri. Jadwal memakai jam perangkat saat dimulai. Kustom menampilkan perkiraan jam selesai serta opsi untuk menyimpan draf atau template. Gunakan **Pakai lagi** di bagian **Terakhir dipakai** untuk langsung mengulang jadwal terakhir.

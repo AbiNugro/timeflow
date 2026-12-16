@@ -45,6 +45,7 @@ import {
 } from "@/lib/timeflow";
 import { change, snapshot, serverSnapshot, subscribe } from "@/lib/store";
 import { unlock, notify } from "@/lib/audio";
+import { downloadExtension } from "@/lib/extension";
 import { Clock } from "./Clock";
 import { Panel } from "./Panel";
 import { Editor } from "./Editor";
@@ -615,7 +616,17 @@ export default function Workspace() {
                   ? new Date(alarmAt).toTimeString().slice(0, 5) : "07:00"} />
               </label>
               {alarmAt && <p>{t("Aktif", "Active")} · {new Date(alarmAt).toLocaleString(s.lang, { dateStyle: "medium", timeStyle: "short" })}</p>}
-              <p>{t("Biarkan tab ini terbuka. Alarm berbunyi sekali.", "Keep this tab open. The alarm rings once.")}</p>
+              {document.documentElement.dataset.timeflowConnected ? (
+                <p>{t("Ekstensi aktif. Tab boleh ditutup selama browser berjalan.", "Extension active. You can close the tab while the browser runs.")}</p>
+              ) : (
+                <details>
+                  <summary>{t("Agar alarm dan timer berbunyi saat tab ditutup", "Ring alarms and timers after closing this tab")}</summary>
+                  <p>{t("Di Chrome atau Edge desktop, ekstrak ZIP. Buka halaman Ekstensi, aktifkan Mode developer, pilih Muat yang belum dipaketkan, lalu pilih folder hasil ekstraksi. Muat ulang TimeFlow. Biarkan browser berjalan. Tanpa ekstensi, biarkan tab terbuka.", "On desktop Chrome or Edge, unzip the download. Open Extensions, enable Developer mode, choose Load unpacked and select the extracted folder. Reload TimeFlow. Keep the browser running. Without the extension, keep this tab open.")}</p>
+                  <button type="button" className="secondary" onClick={() => {
+                    void downloadExtension().catch(() => message(t("Unduhan gagal.", "Download failed.")));
+                  }}>{t("Unduh ekstensi", "Download extension")}</button>
+                </details>
+              )}
               {(!s.sound || !s.volume || s.finish === "Silent") && (
                 <p role="alert">{t("Alarm senyap. Aktifkan suara, volume, dan dering selesai di Pengaturan.", "Alarm muted. Enable sound, volume and completion chime in Settings.")}</p>
               )}

@@ -57,6 +57,8 @@ export async function notify(
   level: ChimeLevel = "normal",
 ) {
   if (!s.sound || !s.volume || tone === "Silent") return;
+  if ((id.startsWith("alarm:") || id.endsWith(":done")) &&
+      document.documentElement.dataset.timeflowConnected) return;
   const requestedAt = performance.now();
   if (ctx?.state !== "running") await unlock();
   const play = () => {

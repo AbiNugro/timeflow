@@ -823,3 +823,74 @@ test("alarm and quick timer ring independently", async () => {
     await ctx.close();
   }
 });
+
+test("downloaded extension plays timer and alarm after tab closes", async () => {
+  const { mkdtemp, readFile, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { unzipSync } = await import("fflate");
+  const dir = await mkdtemp(join(tmpdir(), "timeflow-"));
+  const { ctx, p } = await visit();
+  let profile;
+  try {
+    await navItem(p, "Alarm");
+    await p.locator("summary").last().click();
+    const download = p.waitForEvent("download");
+    await navItem(p, "Unduh ekstensi");
+    const files = unzipSync(await readFile(await (await download).path()));
+    for (const name of ["manifest.json", "bridge.js", "worker.js", "sound.js", "sound.html"]) {
+      await writeFile(join(dir, name), files[name]);
+    }
+    await ctx.close();
+    profile = await chromium.launchPersistentContext("", {
+      channel: "chromium",
+      executablePath: process.env.TEST_CHROME,
+      args: ["--disable-extensions-except=" + dir, "--load-extension=" + dir],
+    });
+    const page = await profile.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(base);
+    await page.waitForSelector("html[data-timeflow-connected]");
+    const worker = profile.serviceWorkers()[0];
+    await worker.evaluate(() => {
+      const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+      chrome.runtime.sendMessage = async (...args) => {
+        const reply = await send(...args);
+        globalThis.lastSound = reply;
+        return reply;
+      };
+    });
+    await navItem(page, "Buat jadwal");
+    await navItem(page, "Mulai timer");
+    await navItem(page, "Jeda");
+    await page.waitForTimeout(200);
+    assert.equal(await worker.evaluate(async () => !!await chrome.alarms.get("timer")), false);
+    await navItem(page, "Lanjutkan");
+    await navItem(page, "Alarm");
+    await navItem(page, "Pasang alarm");
+    await navItem(page, "Alarm");
+    await navItem(page, "Batalkan alarm");
+    await page.waitForTimeout(200);
+    assert.deepEqual(await worker.evaluate(async () => (await chrome.alarms.getAll()).map(a => a.name)), ["timer"]);
+    // Compress both deadlines to keep this real-clock integration test short.
+    const start = Date.now();
+    await page.evaluate((start) => {
+      const root = document.documentElement;
+      root.dataset.timeflowSchedule = JSON.stringify({
+        ...JSON.parse(root.dataset.timeflowSchedule), timer: start + 2000, alarm: start + 5000,
+      });
+      window.dispatchEvent(new Event("timeflow:sync"));
+    }, start);
+    await page.waitForTimeout(250);
+    await page.close();
+    for (const offset of [2000, 5000]) {
+      await new Promise(resolve => setTimeout(resolve, start + offset + 1200 - Date.now()));
+      const result = await worker.evaluate(() => globalThis.lastSound);
+      assert.equal(result.state, "running");
+      assert.ok(result.played >= start + offset - 10);
+    }
+  } finally {
+    await profile?.close();
+    await ctx.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
