@@ -56,9 +56,9 @@ export async function notify(
   tone: string,
   level: ChimeLevel = "normal",
 ) {
-  if (!s.sound || !s.volume || tone === "Silent" || !ctx) return;
+  if (!s.sound || !s.volume || tone === "Silent") return;
   const requestedAt = performance.now();
-  if (ctx.state !== "running") await unlock();
+  if (ctx?.state !== "running") await unlock();
   const play = () => {
     if (
       ctx?.state !== "running" ||

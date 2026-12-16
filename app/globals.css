@@ -147,6 +147,7 @@ a {
   .topbar-actions { gap: 0; }
 }
 @media (max-width: 360px) {
+  .topbar .main-nav .text-btn, .topbar-actions .focus-entry { width: 36px; }
   .topbar .bar-inner { width: calc(100% - 16px); gap: 0; }
   .topbar .brand { font-size: 20px; }
   .topbar .brand svg { width: 22px; margin-right: 5px; }

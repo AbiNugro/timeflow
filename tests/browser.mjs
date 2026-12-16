@@ -795,3 +795,31 @@ test("prayer times use the selected city's time zone and remain available offlin
     await ctx.close();
   }
 });
+test("alarm and quick timer ring independently", async () => {
+  const { ctx, p } = await visit({ width: 320, height: 640 });
+  try {
+    await p.clock.install({ time: new Date("2026-12-16T06:59:00+07:00") });
+    await navItem(p, "Alarm");
+    await p.getByLabel("Waktu alarm").fill("07:00");
+    await navItem(p, "Pasang alarm");
+    await navItem(p, "Buat jadwal");
+    await navItem(p, "Mulai timer");
+    await p.getByRole("timer").waitFor();
+    await p.evaluate(() => {
+      window.notes = [];
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        window.notes.push(this.frequency.value);
+        return start.apply(this, args);
+      };
+    });
+    for (const minutes of [1, 26]) {
+      await p.clock.setSystemTime(new Date(Date.parse("2026-12-16T06:59:00+07:00") + minutes * 60000));
+      await p.clock.runFor(1100);
+      await p.waitForFunction(() => window.notes.length >= 6, null, { timeout: 4000 });
+      assert.deepEqual(await p.evaluate(() => window.notes.splice(0)), [392, 588, 392, 588, 392, 588]);
+    }
+  } finally {
+    await ctx.close();
+  }
+});

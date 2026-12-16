@@ -48,6 +48,7 @@ export type Data = {
   templates: Routine[];
   draft: Draft | null;
   run: Run | null;
+  alarmAt?: number;
   history: RecordEntry[];
 };
 const study = (name: string, minutes: number, category = "Study"): Block => ({
@@ -298,6 +299,7 @@ export function parseData(raw: string): Data {
     new Set(v.history.map((r) => r.id)).size !== v.history.length
   )
     throw Error("history");
+  if (v.alarmAt !== undefined && !stamp(v.alarmAt)) throw Error("alarm");
   return { ...v, settings } as Data;
 }
 export const tones = [

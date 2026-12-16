@@ -9,6 +9,8 @@ import {
 import { flushSync } from "react-dom";
 import {
   Clock3,
+  AlarmClock,
+  AlarmClockCheck,
   History,
   Maximize,
   Minimize,
@@ -50,7 +52,7 @@ import { HistoryDurationEditor } from "./HistoryDurationEditor";
 import { ScheduleSetup } from "./ScheduleSetup";
 import { Preferences } from "./Preferences";
 import { Mark } from "./Artwork";
-type View = "setup" | "schedule" | "settings" | "history" | "history-edit" | "library" | "help" | null;
+type View = "alarm" | "setup" | "schedule" | "settings" | "history" | "history-edit" | "library" | "help" | null;
 type Prompt = Event & { prompt: () => Promise<void> };
 export default function Workspace() {
   const data = useSyncExternalStore(subscribe, snapshot, serverSnapshot),
@@ -258,6 +260,26 @@ export default function Workspace() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [view, confirm, edit, mute, toggleFull, focus, isScheduleView, backToHistory, switchSchedule]);
+  const alarmAt = data.alarmAt;
+  useEffect(() => {
+    if (alarmAt === undefined) return;
+    const check = () => {
+      const now = Date.now();
+      if (now < alarmAt || snapshot().alarmAt !== alarmAt) return;
+      const settings = snapshot().settings;
+      if (now - alarmAt < 60000) {
+        void notify("alarm:" + alarmAt, settings, settings.finish, "ending");
+        message("Alarm · " + shortTime(alarmAt, settings));
+      }
+      change((d) => d.alarmAt === alarmAt ? { ...d, alarmAt: undefined } : d);
+    };
+    const timer = setInterval(check, 500);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [alarmAt]);
   useEffect(() => {
     const r = data.run;
     if (!r || pausedAt(r) !== undefined) return;
@@ -393,7 +415,7 @@ export default function Workspace() {
     </button>
   );
   const title =
-    view === "setup"
+    view === "alarm" ? "Alarm" : view === "setup"
       ? t("Buat jadwal", "Create schedule")
       : view === "schedule"
       ? t("Editor jadwal", "Schedule editor")
@@ -488,6 +510,7 @@ export default function Workspace() {
               <div className="topbar-actions">
                 <nav className="main-nav" aria-label={t("Utama", "Main")}>
                   {([
+                    ["alarm", alarmAt ? AlarmClockCheck : AlarmClock, "Alarm"],
                     ["library", Library, t("Pustaka", "Library")],
                     ["history", History, t("Riwayat", "History")],
                     ["settings", SlidersHorizontal, t("Pengaturan", "Settings")],
@@ -575,6 +598,34 @@ export default function Workspace() {
           close={close}
           closeLabel={t("Tutup", "Close")}
         >
+          {view === "alarm" && (
+            <form className="form-stack" onSubmit={(event) => {
+              event.preventDefault();
+              const [hour, minute] = String(new FormData(event.currentTarget).get("time")).split(":").map(Number);
+              const next = new Date();
+              next.setHours(hour, minute, 0, 0);
+              if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
+              change((d) => ({ ...d, alarmAt: next.getTime() }));
+              close();
+              message("Alarm · " + next.toLocaleString(s.lang, { dateStyle: "medium", timeStyle: "short" }));
+            }}>
+              <label>
+                {t("Waktu alarm", "Alarm time")}
+                <input type="time" name="time" required defaultValue={alarmAt
+                  ? new Date(alarmAt).toTimeString().slice(0, 5) : "07:00"} />
+              </label>
+              {alarmAt && <p>{t("Aktif", "Active")} · {new Date(alarmAt).toLocaleString(s.lang, { dateStyle: "medium", timeStyle: "short" })}</p>}
+              <p>{t("Biarkan tab ini terbuka. Alarm berbunyi sekali.", "Keep this tab open. The alarm rings once.")}</p>
+              {(!s.sound || !s.volume || s.finish === "Silent") && (
+                <p role="alert">{t("Alarm senyap. Aktifkan suara, volume, dan dering selesai di Pengaturan.", "Alarm muted. Enable sound, volume and completion chime in Settings.")}</p>
+              )}
+              <button className="primary" type="submit">{alarmAt ? t("Ubah alarm", "Update alarm") : t("Pasang alarm", "Set alarm")}</button>
+              {alarmAt && <button className="secondary" type="button" onClick={() => {
+                change((d) => ({ ...d, alarmAt: undefined }));
+                close();
+              }}>{t("Batalkan alarm", "Cancel alarm")}</button>}
+            </form>
+          )}
           {view === "library" && (
             <div className="form-stack">
               <button
